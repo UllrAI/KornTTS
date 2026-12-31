@@ -1,4 +1,5 @@
 """Publish both locales from the very same WebAssembly build."""
+import hashlib
 import json
 import shutil
 from html import escape
@@ -19,7 +20,9 @@ if not (0 < size < 300000):
     raise SystemExit("Check the published size claim before releasing this build")
 kb = f"{size / 1000:.1f}"
 examples = json.loads(Path("web/examples.json").read_text())
-common = dict(root=ROOT, repo=REPO, anytts=TINY, kokoro=KOKORO, catalog=CATALOG, size=f"{size:,}", examples=json.dumps(examples, ensure_ascii=False).replace("<", "\\u003c"))
+common = dict(root=ROOT, repo=REPO, anytts=TINY, kokoro=KOKORO, catalog=CATALOG, size=f"{size:,}",
+              cssVersion=hashlib.sha256(Path("web/style.css").read_bytes()).hexdigest()[:12],
+              examples=json.dumps(examples, ensure_ascii=False).replace("<", "\\u003c"))
 en = dict(
     lang="en", url=ROOT, locale="en_US", otherlocale="zh_CN", home="/",
     language="English", choose="Language", currentEn='aria-current="page"', currentZh="",

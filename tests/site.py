@@ -1,4 +1,5 @@
 """Check the static publish directory, independent of the browser runtime."""
+import hashlib
 import json
 import re
 import struct
@@ -21,6 +22,8 @@ for language, path in [("en", ""), ("zh-Hans", "zh/")]:
     assert active == [language[:2]]
     assert 'id="shuffle"' in html and 'mailto:korntts@ullrai.com' in html
     assert re.findall('name="voice" type="radio" value="(\\w+)" checked', html) == ["child"]
+    css_version = hashlib.sha256((site / "style.css").read_bytes()).hexdigest()[:12]
+    assert f'href="/style.css?v={css_version}"' in html
     assert html.count("<h1>") == 1 and f"{size:,}" in html and f"{size/1000:.1f} KB" in html
     assert f'<html lang="{language}">' in html
     assert f'rel="canonical" href="{base + path}"' in html
@@ -28,7 +31,7 @@ for language, path in [("en", ""), ("zh-Hans", "zh/")]:
     data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html)[1])
     assert data["@graph"][-1]["url"] == base + path
     for target in re.findall(r'(?:href|src)="(/[^"]*)"', html):
-        assert (site / target.lstrip("/")).exists(), target
+        assert (site / target.split("?")[0].lstrip("/")).exists(), target
     for module in ("worker.mjs", "korntts.mjs", "korntts.wasm"):
         assert (site / module).is_file()
 print(f"Both locales and metadata verified for {size:,} bytes.")
