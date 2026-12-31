@@ -3,6 +3,8 @@ import hashlib
 import json
 import re
 import struct
+import wave
+import zlib
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -15,9 +17,22 @@ assert base + "sitemap.xml" in (site / "robots.txt").read_text()
 assert struct.unpack(">II", (site / "social.png").read_bytes()[16:24]) == (1200, 630)
 size = (site / "korntts.wasm").stat().st_size
 examples = json.loads(Path("web/examples.json").read_text())
+captures = json.loads((site / "esp32/measurements.json").read_text())
+assert {row[0] for row in captures} == {"child", "female", "male"}
+for preset, _, elapsed, crc in captures:
+    with wave.open(str(site / f"esp32/{preset}.wav")) as wav:
+        assert wav.getparams()[:3] == (1, 2, 24000)
+        assert 0 < wav.getnframes() / 24000 < elapsed
+        assert f"{zlib.crc32(wav.readframes(wav.getnframes())):08x}" == crc
 for language, path in [("en", ""), ("zh-Hans", "zh/")]:
     html = (site / path / "index.html").read_text()
     assert f'>{examples[language[:2]][0]}</textarea>' in html
+    assert 'id="roadmap"' in html and "ESP32-C3" in html and "ESP32-S3" in html
+    assert ("Roadmap" if language == "en" else "路线图") in html
+    assert '<details class="captures">' in html
+    for preset, speech, elapsed, _ in captures:
+        assert f'href="/esp32/{preset}.wav"' in html and speech in html
+        assert f'{elapsed:.2f} s' in html
     active = re.findall(r'data-example="(\w+)" aria-pressed="true"', html)
     assert active == [language[:2]]
     assert 'id="shuffle"' in html and 'mailto:korntts@ullrai.com' in html

@@ -17,22 +17,26 @@ static int mode(int code, int j) {
     return atoms[MODES * (code & 63) + j] + atoms[MODES * (64 + (code >> 6)) + j];
 }
 
-// Write into the decoder's unused convolution scratch space.
-static void envelope(const Phone *p, int tokens, float *out) {
-    for (int t = 0; t < tokens; ++t) {
-        int size = 2 * p[t].length;
-        int base = KNOTS * spectral_id(p[t].id);
-        for (int i = 0; i < size; ++i) {
-            float pos = clip((float)KNOTS * i / size - .5f, 0, KNOTS - 1);
-            int k = (int)pos, first = knot(base + k);
-            int second = k < KNOTS - 1 ? knot(base + k + 1) : first;
-            for (int j = 0; j < MODES; ++j) {
-                int x = mode(first, j);
-                *out++ = x + (pos - k) * (mode(second, j) - x);
-            }
-        }
+static void envelope_at(const Phone *p, int i, float *out) {
+    int size = 2 * p->length;
+    int base = KNOTS * spectral_id(p->id);
+    float pos = clip((float)KNOTS * i / size - .5f, 0, KNOTS - 1);
+    int k = (int)pos, first = knot(base + k);
+    int second = k < KNOTS - 1 ? knot(base + k + 1) : first;
+    for (int j = 0; j < MODES; ++j) {
+        int x = mode(first, j);
+        *out++ = x + (pos - k) * (mode(second, j) - x);
     }
 }
+
+#ifndef KORN_STREAM
+// Write into the decoder's unused convolution scratch space.
+static void envelope(const Phone *p, int tokens, float *out) {
+    for (int t = 0; t < tokens; ++t)
+        for (int i = 0; i < 2 * p[t].length; ++i, out += MODES)
+            envelope_at(p + t, i, out);
+}
+#endif
 
 static void restore(float *z, const float *prior, int i, int n) {
     const float *v = prior + MODES * i;

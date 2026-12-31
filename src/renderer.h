@@ -9,6 +9,11 @@ typedef struct {
 } Spectrum;
 
 // Emit 192 samples per frame. Return -1 on cancellation, -2 on allocation failure.
+#ifdef KORN_STREAM
+typedef void (*NextFrame)(void *, int, Spectrum *);
+int render_stream(NextFrame next, void *state, int count, TtsSink sink, void *user);
+#else
 int render(const Spectrum *frames, int count, TtsSink sink, void *user);
+#endif
 
 #endif

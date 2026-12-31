@@ -21,7 +21,7 @@ static float mixed_length(int code, float length) {
 }
 
 // Carry the pitch register across the language boundary, keeping the vowel accent.
-static void mixed_stress(const Phone *p, int tokens, Spectrum *f) {
+static void mixed_stress(const Phone *p, int tokens, Pitch *f) {
     for (int k = 0, i = 0; k < tokens; ++k) {
         int id = p[k].id - EN_OFFSET;
         int size = 2 * p[k].length;
@@ -36,7 +36,7 @@ static void mixed_stress(const Phone *p, int tokens, Spectrum *f) {
 }
 
 // Distribute stress over the neighbouring sounds instead of stepping pitch at a boundary.
-static void phrasing(const Phone *p, int count, Spectrum *f) {
+static void phrasing(const Phone *p, int count, Pitch *f) {
     int english = p[1].id >= EN_OFFSET;
     int start = 2 * p[0].length, end = start;
     for (int j = 1; j < count - 2; ++j) {
@@ -73,7 +73,7 @@ static void phrasing(const Phone *p, int count, Spectrum *f) {
 
 // Measure the local register on either side of a switch, ignoring
 // unvoiced consonants and stopping at the next pause or language boundary.
-static float register_hz(const Phone *p, const Spectrum *f, int at, int step, int *span) {
+static float register_hz(const Phone *p, const Pitch *f, int at, int step, int *span) {
     int voiced = 0;
     float total = 0;
     *span = 0;
@@ -91,7 +91,7 @@ static float register_hz(const Phone *p, const Spectrum *f, int at, int step, in
 
 // Ease only large jumps into English. Leave Mandarin tones, intentional
 // pauses, complete sentences and all phoneme durations untouched.
-static void link_pitch(const Phone *p, int tokens, Spectrum *f) {
+static void link_pitch(const Phone *p, int tokens, Pitch *f) {
     int at = 2 * p[0].length;
     for (int k = 1; k < tokens - 2; ++k) {
         int left = at - 1;
@@ -109,25 +109,31 @@ static void link_pitch(const Phone *p, int tokens, Spectrum *f) {
 }
 
 // Smooth only stable voiced runs. Leave stops and rapid pitch changes intact.
+static void sustain_frame(const Spectrum *past, Spectrum *f, const Spectrum *next, int flat) {
+    float k = 0;
+    if (past->voiced && f->voiced && next->voiced) {
+        float change = fabsf(next->hz - past->hz) / f->hz;
+        k = .18f * fmaxf(0, 1 - 7 * change);
+    }
+    if (!flat) f->hz *= .965f;
+    for (int j = 0; j < 256; ++j) {
+        float difference = past->harmonic[j] + next->harmonic[j] - 2 * f->harmonic[j];
+        f->harmonic[j] += k * clip(difference, -1, 1) - .17f * fminf(1, j / 48.f);
+    }
+    for (int j = 0; j < 64; ++j) {
+        float difference = past->phase[j] + next->phase[j] - 2 * f->phase[j];
+        f->phase[j] += k * clip(difference, -1, 1);
+    }
+}
+
+#ifndef KORN_STREAM
 static void sustain(Spectrum *f, int count, int flat) {
     Spectrum past = f[0];
     for (int i = 0; i < count; ++i) {
         Spectrum cur = f[i];
         const Spectrum *next = i + 1 < count ? f + i + 1 : &cur;
-        float k = 0;
-        if (past.voiced && cur.voiced && next->voiced) {
-            float change = fabsf(next->hz - past.hz) / cur.hz;
-            k = .18f * fmaxf(0, 1 - 7 * change);
-        }
-        if (!flat) f[i].hz *= .965f;
-        for (int j = 0; j < 256; ++j) {
-            float difference = past.harmonic[j] + next->harmonic[j] - 2 * cur.harmonic[j];
-            f[i].harmonic[j] += k * clip(difference, -1, 1) - .17f * fminf(1, j / 48.f);
-        }
-        for (int j = 0; j < 64; ++j) {
-            float difference = past.phase[j] + next->phase[j] - 2 * cur.phase[j];
-            f[i].phase[j] += k * clip(difference, -1, 1);
-        }
+        sustain_frame(&past, f + i, next, flat);
         past = cur;
     }
 }
+#endif

@@ -1,6 +1,7 @@
 .git
 build
 *.wav
+!web/esp32/*.wav
 **/.DS_Store
 **/__pycache__
 .github

@@ -5,7 +5,11 @@
 
 enum { EN_P = 30, EN_T = 34, EN_K = 25 };
 
+#ifdef KORN_STREAM
+#include "flash_weights.h"
+#else
 #include "weights.h"
+#endif
 enum { WIDTH = 96, DEPTH = 112, MAX_EXPANSION = 192, E_GROUPS = 2, P_GROUPS = 1, D_GROUPS = 2 };
 enum { LIMIT = 3 * PHRASE_LIMIT + 2, EN_OFFSET = 225 };
 #include "layers.h"
@@ -15,14 +19,27 @@ typedef struct {
 } Phone;
 
 #include "envelope.h"
+#ifdef KORN_STREAM
+typedef struct { float hz, voiced; } Pitch;
+#else
+typedef Spectrum Pitch;
+#endif
 #include "rhythm.h"
 
 typedef struct {
     Phone phones[LIMIT];
+#ifdef KORN_STREAM
+    float *features, *scratch;
+#else
     float features[LIMIT * WIDTH], scratch[LIMIT * WIDTH];
+#endif
 } Sentence;
 
+#ifdef KORN_STREAM
+const float *load_acoustic_model(void) { return flash_model; }
+#else
 float *load_acoustic_model(void) { return unpack(packed, PARAM_COUNT); }
+#endif
 
 static int tokenize(Phone *p, const Unit *u, int n, int flat) {
     int k = 0;
@@ -137,39 +154,24 @@ static int encode(const float *w, Sentence *s, int n, float speed, int mixed) {
     return group_pauses(s->phones, n, total, speed);
 }
 
-static void expand(const float *w, const Sentence *s, int n, float *a, float *tmp,
-                   Spectrum *frames) {
-    static const int dilations[] = {1, 2, 4, 1, 0};
+static void expand_step(const float *w, const float *features, int j, int d, float *out) {
     const float pi = 3.14159265359f;
-    for (int i = 0, t = 0; t < n; ++i) {
-        int d = s->phones[i].length;
-        float x[WIDTH + 8];
-        memcpy(x, s->features + i * WIDTH, WIDTH * sizeof(float));
-        for (int j = 0; j < d; ++j, ++t) {
-            float b = (j + .5f) / d;
-            float time[] = {2 * b - 1,
-                            logf(d / 10.f),
-                            fmaxf(0, 1 - b * d / 4),
-                            fmaxf(0, 1 - (1 - b) * d / 4),
-                            phase_cosf(pi * b),
-                            phase_sinf(pi * b),
-                            phase_sinf(2 * pi * b),
-                            phase_cosf(2 * pi * b)};
-            memcpy(x + WIDTH, time, sizeof time);
-            linear(w + W_EXPAND, WIDTH + 8, WIDTH, x, a + t * WIDTH);
-        }
-    }
-    stack(w + W_P_LAYERS, w + W_P_MATRICES, WIDTH, 2 * WIDTH, P_GROUPS, dilations, a, n, tmp);
-    if (!frames) return;
-    for (int i = 0; i < n; ++i) {
-        float z[4];
-        linear(w + W_PROSODY, WIDTH, 4, a + i * WIDTH, z);
-        for (int j = 0; j < 2; ++j) {
-            Spectrum *f = frames + 2 * i + j;
-            tmp[2 * i + j] = .30f + z[2 * j] / 3;
-            f->voiced = z[2 * j + 1] > 0;
-        }
-    }
+    float x[WIDTH + 8];
+    memcpy(x, features, WIDTH * sizeof(float));
+    float b = (j + .5f) / d;
+    float time[] = {2 * b - 1,
+                    logf(d / 10.f),
+                    fmaxf(0, 1 - b * d / 4),
+                    fmaxf(0, 1 - (1 - b) * d / 4),
+                    phase_cosf(pi * b),
+                    phase_sinf(pi * b),
+                    phase_sinf(2 * pi * b),
+                    phase_cosf(2 * pi * b)};
+    memcpy(x + WIDTH, time, sizeof time);
+    linear(w + W_EXPAND, WIDTH + 8, WIDTH, x, out);
+}
+
+static void smooth_pitch(Pitch *frames, const float *tmp, int n) {
     // Smooth log pitch only over voiced neighbours, then restore contour range.
     for (int i = 0; i < 2 * n; ++i) {
         float sum = 0, weight = 0;
@@ -184,7 +186,33 @@ static void expand(const float *w, const Sentence *s, int n, float *a, float *tm
     }
 }
 
-static void intonation(const Phone *p, int tokens, Spectrum *f, int n) {
+static const int prosody_steps[] = {1, 2, 4, 1, 0};
+static const int decoder_steps[] = {1, 2, 4, 1, 2, 3, 1, 0};
+
+#ifndef KORN_STREAM
+static void expand(const float *w, const Sentence *s, int n, float *a, float *tmp,
+                   Spectrum *frames) {
+    for (int i = 0, t = 0; t < n; ++i) {
+        int d = s->phones[i].length;
+        for (int j = 0; j < d; ++j, ++t)
+            expand_step(w, s->features + i * WIDTH, j, d, a + t * WIDTH);
+    }
+    stack(w + W_P_LAYERS, w + W_P_MATRICES, WIDTH, 2 * WIDTH, P_GROUPS, prosody_steps, a, n, tmp);
+    if (!frames) return;
+    for (int i = 0; i < n; ++i) {
+        float z[4];
+        linear(w + W_PROSODY, WIDTH, 4, a + i * WIDTH, z);
+        for (int j = 0; j < 2; ++j) {
+            Spectrum *f = frames + 2 * i + j;
+            tmp[2 * i + j] = .30f + z[2 * j] / 3;
+            f->voiced = z[2 * j + 1] > 0;
+        }
+    }
+    smooth_pitch(frames, tmp, n);
+}
+#endif
+
+static void intonation(const Phone *p, int tokens, Pitch *f, int n) {
     // Mark questions on the last voiced syllable, not during the padded release.
     int end = n - 2 * (p[tokens - 1].length + p[tokens - 2].length);
     int mark = p[tokens - 2].id;
@@ -201,32 +229,36 @@ static void intonation(const Phone *p, int tokens, Spectrum *f, int n) {
     }
 }
 
+static void condition_step(const float *w, const float *a, const Pitch *f, float *prev,
+                           int first, float *out) {
+    float cur[WIDTH + 10], in[WIDTH + 12];
+    memcpy(cur, a, WIDTH * sizeof(float));
+    cur[WIDTH] = f->voiced;
+    for (int j = 0; j < 4; ++j) {
+        float angle = f->hz * (j + 1) * 1.570796327f;
+        cur[WIDTH + 1 + j] = phase_sinf(angle) * f->voiced;
+        cur[WIDTH + 5 + j] = phase_cosf(angle) * f->voiced;
+    }
+    cur[WIDTH + 9] = f->hz * f->voiced;
+    if (first) memcpy(prev, cur, sizeof cur);
+    for (int j = 0; j < WIDTH + 10; ++j)
+        in[j] = .5f * (prev[j] + cur[j]);
+    in[WIDTH + 10] = cur[WIDTH];
+    in[WIDTH + 11] = prev[WIDTH];
+    memcpy(prev, cur, sizeof cur);
+    linear(w + W_INPUT, WIDTH + 12, DEPTH, in, out);
+}
+
+#ifndef KORN_STREAM
 static void condition(const float *w, const float *a, Spectrum *frames, int n, float *x,
                       float *tmp) {
-    static const int dilations[] = {1, 2, 4, 1, 2, 3, 1, 0};
     float prev[WIDTH + 10] = {0};
-    for (int i = 0; i < n; ++i) {
-        Spectrum *f = frames + i;
-        float cur[WIDTH + 10], in[WIDTH + 12];
-        memcpy(cur, a + (i / 2) * WIDTH, WIDTH * sizeof(float));
-        cur[WIDTH] = f->voiced;
-        for (int j = 0; j < 4; ++j) {
-            float angle = f->hz * (j + 1) * 1.570796327f;
-            cur[WIDTH + 1 + j] = phase_sinf(angle) * f->voiced;
-            cur[WIDTH + 5 + j] = phase_cosf(angle) * f->voiced;
-        }
-        cur[WIDTH + 9] = f->hz * f->voiced;
-        if (!i) memcpy(prev, cur, sizeof cur);
-        for (int j = 0; j < WIDTH + 10; ++j)
-            in[j] = .5f * (prev[j] + cur[j]);
-        in[WIDTH + 10] = cur[WIDTH];
-        in[WIDTH + 11] = prev[WIDTH];
-        memcpy(prev, cur, sizeof cur);
-        linear(w + W_INPUT, WIDTH + 12, DEPTH, in, x + i * DEPTH);
-    }
+    for (int i = 0; i < n; ++i)
+        condition_step(w, a + (i / 2) * WIDTH, frames + i, prev, !i, x + i * DEPTH);
     stack(w + W_D_LAYERS, w + W_D_MATRICES, DEPTH, MAX_EXPANSION, D_GROUPS,
-          dilations, x, n, tmp);
+          decoder_steps, x, n, tmp);
 }
+#endif
 
 static void band(const float *w, const float *code, int rank, float *y, int n) {
     memcpy(y, w + rank * n, (size_t)n * sizeof(float));
@@ -242,14 +274,24 @@ static float sample(const float *x, int n, float index) {
 }
 
 // Adjust resonance and glottal range separately. Move frication less than harmonic peaks.
+static float preset_hz(float hz, int preset) {
+    if (!preset) return hz;
+    float pitch = log2f(hz / 245);
+    float target = preset == 1 ? -1 + pitch * .84f : .33f + pitch * 1.04f;
+    return clip(245 * exp2f(target), 64, 555);
+}
+
+static float decode_hz(float hz, TtsOptions opt, int preset, int english, int mixed) {
+    hz = opt.flat ? opt.pitch_hz : clip(200 * exp2f(hz) * opt.pitch_hz / 225, 68, 560);
+    if (english && !opt.flat) hz *= mixed ? 1.12f : .86f;
+    return preset_hz(hz, preset);
+}
+
 static void timbre(Spectrum *f, int preset) {
     if (!preset) return;
     Spectrum original = *f;
     int male = preset == 1;
     float scale = male ? .855f : 1.14f;
-    float pitch = log2f(f->hz / 245);
-    float target = male ? -1 + pitch * .84f : .33f + pitch * 1.04f;
-    f->hz = clip(245 * exp2f(target), 64, 555);
     for (int j = 0; j < 256; ++j) {
         float k = j / scale;
         // Taper the warp toward Nyquist to avoid repeating the last bin.
@@ -264,6 +306,46 @@ static void timbre(Spectrum *f, int preset) {
 
 #include "bridge.h"
 
+static void decode_spectrum(const float *w, const float *z, Spectrum *f, int preset,
+                            int english, int mixed) {
+    band(w + W_BAND0, z, 56, f->harmonic, 256);
+    band(w + W_BAND1, z + 56, 32, f->noise, 128);
+    band(w + W_BAND2, z + 88, 24, f->phase, 64);
+    // Match the unit-RMS generators and the renderer's fixed output gain.
+    // Restore local formant contrast lost through regression.
+    float h[256];
+    for (int j = 0; j < 256; ++j) h[j] = clip(f->harmonic[j], -12, 6) - 4.35f;
+    for (int j = 0; j < 256; ++j) {
+        int r = j < 60 ? 6 : 9;
+        float mean = .5f * (h[j > r ? j - r : 0] + h[j + r < 256 ? j + r : 255]);
+        float edge = clip(h[j] - mean, -.85f, .68f);
+        float mid = fmaxf(0, 1 - fabsf(j - 29.f) / 14);
+        float body = fmaxf(0, 1 - fabsf(j - 38.f) / 10);
+        float presence = fmaxf(0, 1 - fabsf(j - 90.f) / 55);
+        f->harmonic[j] = h[j] + .16f * edge + .144f * mid - .162f * body + .12f * presence +
+                         .052f * fminf(1, j / 64.f) - .03f;
+    }
+    for (int j = 0; j < 128; ++j)
+        f->noise[j] = clip(f->noise[j], -11, 6) - 4.503f + .088f * fminf(1, 2 * j / 115.f);
+    if (english) {
+        for (int j = 0; j < 128; ++j) {
+            float focus = fminf(1, j / 24.f) * fminf(1, (100 - j) / 30.f);
+            f->noise[j] += f->voiced ? (mixed ? -.16f : -.15f)
+                                     : (mixed ? .32f : .075f) * focus;
+        }
+        // Match the Mandarin phase response on voiced English frames in a mixed text.
+        if (!mixed || !f->voiced) {
+            for (int j = 0; j < 64; ++j)
+                f->phase[j] += .004045f * j * j + 1.5f * atanf(.3075f * j) - 18.849556f;
+        } else {
+            for (int j = 0; j < 256; ++j)
+                f->harmonic[j] += .05f + .32f * fminf(1, j / 50.f);
+        }
+    }
+    timbre(f, preset);
+}
+
+#ifndef KORN_STREAM
 static void decode(const float *w, float *x, Spectrum *frames, int n, TtsOptions opt,
                    int preset, int english, int mixed, const Phone *phones) {
     int stop = 2 * phones->length;
@@ -272,96 +354,61 @@ static void decode(const float *w, float *x, Spectrum *frames, int n, TtsOptions
         if (i == stop) stop += 2 * (++phones)->length;
         if (mixed) english = phones->id >= EN_OFFSET;
         const float *z = x + i * DEPTH;
-        band(w + W_BAND0, z, 56, f->harmonic, 256);
-        band(w + W_BAND1, z + 56, 32, f->noise, 128);
-        band(w + W_BAND2, z + 88, 24, f->phase, 64);
-        f->hz = opt.flat ? opt.pitch_hz : clip(200 * exp2f(f->hz) * opt.pitch_hz / 225, 68, 560);
-        // Match the unit-RMS generators and the renderer's fixed output gain.
-        // Restore local formant contrast lost through regression.
-        float h[256];
-        for (int j = 0; j < 256; ++j) h[j] = clip(f->harmonic[j], -12, 6) - 4.35f;
-        for (int j = 0; j < 256; ++j) {
-            int r = j < 60 ? 6 : 9;
-            float mean = .5f * (h[j > r ? j - r : 0] + h[j + r < 256 ? j + r : 255]);
-            float edge = clip(h[j] - mean, -.85f, .68f);
-            float mid = fmaxf(0, 1 - fabsf(j - 29.f) / 14);
-            float body = fmaxf(0, 1 - fabsf(j - 38.f) / 10);
-            float presence = fmaxf(0, 1 - fabsf(j - 90.f) / 55);
-            f->harmonic[j] = h[j] + .16f * edge + .144f * mid - .162f * body + .12f * presence +
-                             .052f * fminf(1, j / 64.f) - .03f;
-        }
-        for (int j = 0; j < 128; ++j)
-            f->noise[j] = clip(f->noise[j], -11, 6) - 4.503f + .088f * fminf(1, 2 * j / 115.f);
-        if (english) {
-            if (!opt.flat) f->hz *= mixed ? 1.12f : .86f;
-            for (int j = 0; j < 128; ++j) {
-                float focus = fminf(1, j / 24.f) * fminf(1, (100 - j) / 30.f);
-                f->noise[j] += f->voiced ? (mixed ? -.16f : -.15f)
-                                         : (mixed ? .32f : .075f) * focus;
-            }
-            // Match the Mandarin phase response on voiced English frames in a mixed text.
-            if (!mixed || !f->voiced) {
-                for (int j = 0; j < 64; ++j)
-                    f->phase[j] += .004045f * j * j + 1.5f * atanf(.3075f * j) - 18.849556f;
-            } else {
-                for (int j = 0; j < 256; ++j)
-                    f->harmonic[j] += .05f + .32f * fminf(1, j / 50.f);
-            }
-        }
-        timbre(f, preset);
+        f->hz = decode_hz(f->hz, opt, preset, english, mixed);
+        decode_spectrum(w, z, f, preset, english, mixed);
     }
 }
 
+#endif
+
 // Restore the brief bursts lost when the network averages English stop releases.
-static void releases(const Phone *p, int tokens, Spectrum *frames, int mixed) {
-    int at = 2 * p[0].length;
-    for (int k = 1; k < tokens - 2; ++k) {
-        int d = 2 * p[k].length;
-        at += d;
-        if (p[k].id < EN_OFFSET) continue;
-        int id = (p[k].id - EN_OFFSET) / 4;
-        if (id != EN_P && id != EN_T && id != EN_K) continue;
-        float center = id == EN_P ? 11.f : id == EN_T ? (mixed ? 64.f : 52.f)
-                                                       : (mixed ? 24.f : 22.f);
-        int vowel = p[k + 1].id >= EN_OFFSET && (p[k + 1].id - EN_OFFSET) / 4 <= 16;
-        int burst = mixed && vowel && d >= 7 ? 4 : vowel && d >= 5 ? 3 : 2;
-        for (int j = 0; j < 128; ++j) {
-            float freq = (j - center) / ((mixed ? .25f : .52f) * center);
-            float release = (mixed ? -1.32f : -2.1f) - 1.45f * log10f(1 + freq * freq);
-            for (int m = 0; m < d; ++m) {
-                float *v = frames[at - d + m].noise + j;
-                // A short closure followed by a burst, then aspiration before a vowel.
-                int offset = m - (d - burst);
-                *v = offset < 0 ? *v - 1.62f : fmaxf(*v, release + .5f - .75f * offset);
-            }
-        }
+static void release_frame(const Phone *p, int m, Spectrum *f, int mixed) {
+    if (p->id < EN_OFFSET) return;
+    int d = 2 * p->length;
+    int id = (p[0].id - EN_OFFSET) / 4;
+    if (id != EN_P && id != EN_T && id != EN_K) return;
+    float center = id == EN_P ? 11.f : id == EN_T ? (mixed ? 64.f : 52.f)
+                                                   : (mixed ? 24.f : 22.f);
+    int vowel = p[1].id >= EN_OFFSET && (p[1].id - EN_OFFSET) / 4 <= 16;
+    int burst = mixed && vowel && d >= 7 ? 4 : vowel && d >= 5 ? 3 : 2;
+    for (int j = 0; j < 128; ++j) {
+        float freq = (j - center) / ((mixed ? .25f : .52f) * center);
+        float release = (mixed ? -1.32f : -2.1f) - 1.45f * log10f(1 + freq * freq);
+        // A short closure followed by a burst, then aspiration before a vowel.
+        int offset = m - (d - burst);
+        float *v = f->noise + j;
+        *v = offset < 0 ? *v - 1.62f : fmaxf(*v, release + .5f - .75f * offset);
     }
+}
+
+static void attenuate(const Phone *p, int t, Spectrum *f, int pad) {
+    if (p->id == 4 && !f->voiced) {
+        float depth = p->breath ? .8f : 2.55f;
+        float a = (t + .5f) / (2 * p->length);
+        float reduction = depth * 4 * a * (1 - a);
+        for (int j = 0; j < 128; ++j) f->noise[j] -= reduction;
+    }
+    if (pad) {
+        for (int j = 0; j < 256; ++j) f->harmonic[j] = -30;
+        for (int j = 0; j < 128; ++j) f->noise[j] = -30;
+    }
+}
+
+#ifdef KORN_STREAM
+#include "streaming.h"
+#else
+static void releases(const Phone *p, int tokens, Spectrum *frames, int mixed) {
+    for (int k = 1, at = 2 * p[0].length; k < tokens - 2; ++k)
+        for (int m = 0; m < 2 * p[k].length; ++m, ++at)
+            release_frame(p + k, m, frames + at, mixed);
 }
 
 static void pauses(const Phone *p, int tokens, Spectrum *frames, int n) {
-    // Keep consonant releases and the following onset outside the attenuation window.
-    for (int i = 0, start = 0; i < tokens; ++i) {
-        int size = 2 * p[i].length;
-        if (p[i].id == 4) {
-            float depth = p[i].breath ? .8f : 2.55f;
-            for (int t = 0; t < size; ++t) {
-                Spectrum *pause = frames + start + t;
-                if (pause->voiced) continue;
-                float a = (t + .5f) / size;
-                float reduction = depth * 4 * a * (1 - a);
-                for (int j = 0; j < 128; ++j) pause->noise[j] -= reduction;
-            }
-        }
-        start += size;
-    }
-    // Silence the padding tokens, leaving one hop for the neighbouring phone.
     int head = 2 * p[0].length - 1;
     int tail = 2 * p[tokens - 1].length - 1;
-    for (int i = 0; i < head + tail; ++i) {
-        Spectrum *pad = frames + (i < head ? i : n - 1 - (i - head));
-        for (int j = 0; j < 256; ++j) pad->harmonic[j] = -30;
-        for (int j = 0; j < 128; ++j) pad->noise[j] = -30;
-    }
+    for (int i = 0, at = 0; i < tokens; ++i)
+        for (int m = 0; m < 2 * p[i].length; ++m, ++at)
+            attenuate(p + i, m, frames + at, at < head || at >= n - tail);
 }
 
 int synthesize_phrase(const float *w, int preset, int mixed, TtsOptions opt, const Unit *u, int n,
@@ -398,3 +445,4 @@ int synthesize_phrase(const float *w, int preset, int mixed, TtsOptions opt, con
     free(s);
     return result;
 }
+#endif

@@ -1,10 +1,10 @@
 [![KornTTS — Mandarin + English. 3 voices. Under 300 KB.](assets/banner.png)](https://korntts.ullrai.com/)
 
-**[Listen in your browser](https://korntts.ullrai.com/)** · [中文文档](README.zh-CN.md) · [Download](https://github.com/UllrAI/KornTTS/releases/latest) · [C API](include/tts.h) · [Contributing](CONTRIBUTING.md) · [Brand](BRANDING.md)
+**[Listen in your browser](https://korntts.ullrai.com/)** · [中文文档](README.zh-CN.md) · [Download](https://github.com/UllrAI/KornTTS/releases/latest) · [Roadmap](#roadmap) · [C API](include/tts.h) · [Contributing](CONTRIBUTING.md) · [Brand](BRANDING.md)
 
 # KornTTS
 
-**Mandarin and English in the same sentence. Three voices in 290,530 bytes.** That includes the WebAssembly engine, pronunciation tables and all the voice parameters. The standalone Apple Silicon executable is 282,936 bytes. Pick one and run locally, even with the network disconnected.
+**Mandarin and English in the same sentence. Three voices in 290,487 bytes.** That includes the WebAssembly engine, pronunciation tables and all the voice parameters. The standalone Apple Silicon executable is 282,936 bytes. Pick one and run locally, even with the network disconnected.
 
 KornTTS by UllrAI reads mixed sentences in one call. Female, male and child presets share a quantized acoustic model. The renderer produces 24 kHz mono PCM16 with no system voices, recorded snippets or inference service.
 
@@ -69,7 +69,7 @@ The SDK installer verifies the WASI SDK 35 archive. Skip it if you already have 
 
 | Project | File | Bytes | Languages | Voices |
 | --- | --- | ---: | --- | --- |
-| **KornTTS** | [WASM](web/korntts.wasm) | **290,530** | Mandarin + English, mixed | 3 · Female, male, child |
+| **KornTTS** | [WASM](web/korntts.wasm) | **290,487** | Mandarin + English, mixed | 3 · Female, male, child |
 | [AnyTTS-zh Tiny](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 332,964 | Mandarin | 1 · Female |
 | [AnyTTS-zh S](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 1,261,874 | Mandarin | 1 · Female |
 | [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx) | Quantized ONNX | 92,361,116 | 8 including Mandarin and English | [54 separate voices](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) |
@@ -77,6 +77,16 @@ The SDK installer verifies the WASI SDK 35 archive. Skip it if you already have 
 The three WASM files include the listed presets. Kokoro lists the model alone and needs a runtime and separate voice files. US and UK English count as one language.
 
 1 KB = 1,000 bytes. Run `wc -c build/korntts build/korntts.wasm` to measure your build. Platform, compiler and linker matter. File sizes exclude JS, web UI, the host, working memory and generated audio. The native and web files are alternatives. The WASM memory ceiling is 96 MiB. The comparison measures file size only. No human listening preference has been established.
+
+## Roadmap
+
+### ESP32
+
+**Today** · The ESP32-C3 synthesizes Mandarin, English and mixed speech offline without PSRAM. We tested all three voices. It is still far from real time. The child voice took 242.808 seconds to produce 1.088 seconds of mixed speech. The ESP32-S3 build has only been cross-compiled.
+
+**Next** · We plan to optimize matrix operations and waveform generation for ESP32, reduce both the time to first audio and total synthesis time, and benchmark both cores on an S3 board. We will keep 24 kHz output, all three voices and mixed-language processing, and compare audio quality against the desktop build.
+
+[Listen to the C3 captures](https://korntts.ullrai.com/#roadmap) · [Measurements and reproduction steps](examples/esp32/)
 
 ## Why Korn?
 

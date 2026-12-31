@@ -1,10 +1,10 @@
 [![KornTTS，两种语言，三种音色，不到 300 KB](assets/banner.png)](https://korntts.ullrai.com/zh/)
 
-**[在线试听](https://korntts.ullrai.com/zh/)** · [English](README.md) · [下载](https://github.com/UllrAI/KornTTS/releases/latest) · [C 接口](include/tts.h) · [参与贡献](CONTRIBUTING.md) · [品牌说明](BRANDING.md)
+**[在线试听](https://korntts.ullrai.com/zh/)** · [English](README.md) · [下载](https://github.com/UllrAI/KornTTS/releases/latest) · [路线图](#路线图) · [C 接口](include/tts.h) · [参与贡献](CONTRIBUTING.md) · [品牌说明](BRANDING.md)
 
 # KornTTS
 
-**中英混读，女声、男声、童声，全部装进 290,530 字节。** 一个 WebAssembly 文件就装下了合成引擎、发音词表和全部音色参数。Apple Silicon 上的独立程序是 282,936 字节。选用其中一个，断网也能合成。
+**中英混读，女声、男声、童声，全部装进 290,487 字节。** 一个 WebAssembly 文件就装下了合成引擎、发音词表和全部音色参数。Apple Silicon 上的独立程序是 282,936 字节。选用其中一个，断网也能合成。
 
 KornTTS 是 UllrAI 开发的离线文字转语音引擎。普通话和英文可以写在同一句里。女声、男声和童声共用一套量化声学模型，输出 24 kHz 单声道 PCM16 音频。无需调用系统语音、拼接真人录音或连接推理服务。
 
@@ -69,7 +69,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory build/site
 
 | 项目 | 文件 | 字节 | 语言 | 音色 |
 | --- | --- | ---: | --- | --- |
-| **KornTTS** | [WASM](web/korntts.wasm) | **290,530** | 普通话、英语，支持混读 | 3 种，女声、男声、童声 |
+| **KornTTS** | [WASM](web/korntts.wasm) | **290,487** | 普通话、英语，支持混读 | 3 种，女声、男声、童声 |
 | [AnyTTS-zh Tiny](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 332,964 | 普通话 | 1 种，女声 |
 | [AnyTTS-zh S](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 1,261,874 | 普通话 | 1 种，女声 |
 | [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx) | 量化 ONNX | 92,361,116 | 8 种，含普通话和英语 | [54 种，另行下载](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) |
@@ -77,6 +77,16 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory build/site
 三份 WASM 文件均包含表列音色。Kokoro 只列模型文件，还需运行时和独立音色文件。美式和英式英语合计为一种语言。
 
 按 1 KB 等于 1,000 字节计算。运行 `wc -c build/korntts build/korntts.wasm` 可以复测。不同平台、编译器和链接器会带来差异。表中不计 JS、网页、宿主、运行内存及输出音频。原生和 WASM 两种格式无需同时下载。WASM 内存上限是 96 MiB。这里只比较文件大小，尚未进行真人自然度盲测。
+
+## 路线图
+
+### ESP32
+
+**当前进展**　ESP32-C3 已在无 PSRAM 的条件下离线合成普通话、英语和中英混读，三种音色均已实测。速度离实时还有很大差距，童声合成 1.088 秒的「你好，Hi!」用了 242.808 秒。ESP32-S3 已通过交叉编译，尚未上板实测。
+
+**下一步**　我们会针对 ESP32 优化矩阵运算和波形生成，缩短首段等待时间和整句合成时间，并在 S3 真机上测试双核并行。优化会保留 24 kHz 输出、三种音色和混读处理，逐项与桌面版对照音质。
+
+[试听 C3 真机样音](https://korntts.ullrai.com/zh/#roadmap) · [实测数据与复现步骤](examples/esp32/README.zh-CN.md)
 
 ## 名字和思路
 

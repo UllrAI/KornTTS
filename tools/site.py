@@ -2,6 +2,7 @@
 import hashlib
 import json
 import shutil
+import wave
 from html import escape
 from pathlib import Path
 from string import Template
@@ -40,6 +41,14 @@ en = dict(
     bilingual="Mandarin + English", ours="3 · Female, male, child", mandarin="Mandarin", single="1 · Female",
     multi="8 languages", catalogCount="54 separate",
     scope="Uncompressed file sizes. 1 KB = 1,000 bytes. Web UI, JS loader and runtime memory are separate. Kokoro lists the quantized model alone. File size does not measure speech quality.",
+    roadmap="Roadmap", experimental="Experimental", nextStep="Next steps",
+    boardGuide=REPO + "/tree/main/examples/esp32", reproduce="ESP32 test guide",
+    boardDetail="We tested Mandarin, English and mixed speech on an ESP32-C3 without PSRAM. All three voices work offline. One 1.09-second mixed-language sample took about four minutes to generate. We’ve built the firmware for ESP32-S3 and have yet to test it on hardware.",
+    boardPlan="We’ll optimize matrix operations and waveform generation to reduce both the time to first audio and total synthesis time. We’ll also test dual-core processing on the S3 and compare 24 kHz output for all three voices against the desktop version.",
+    boardTitle="Hear the C3 samples and see timings",
+    boardSpec="160 MHz · 4 MB flash · 792,224-byte application including the model and dictionaries",
+    sample="Sample", length="Audio", elapsed="Time taken",
+    boardNote="24 kHz PCM captured over USB. Each row shows one run, including transfer time. The WAV files load only when played.",
     about="About KornTTS", why="Why the name Korn?",
     name=f'Old Norse <a href="{WIKI}"><i>korn</i></a> means a grain or seed. UllrAI takes its name from the Norse god Ullr. A single grain with a waveform inside is our way of drawing a complete speech engine in very little space.',
     how="How is the voice made?",
@@ -66,6 +75,14 @@ zh = dict(
     bilingual="中英混读", ours="3 种 · 女、男、童", mandarin="普通话", single="1 种 · 女",
     multi="8 种语言", catalogCount="54 种另载",
     scope="按未压缩的单个文件比较，1 KB = 1,000 字节。网页、JS 加载器和运行内存另计。Kokoro 只列量化模型文件。体积对比不代表音质排名。",
+    boardSpec="160 MHz · 4 MB 闪存 · 应用固件含模型和词表，共 792,224 字节",
+    roadmap="路线图", experimental="实验阶段", nextStep="下一步",
+    boardGuide=REPO + "/blob/main/examples/esp32/README.zh-CN.md", reproduce="ESP32 实验指南",
+    boardDetail="ESP32-C3 已能在无 PSRAM 的条件下离线合成普通话、英语和中英混读，三种音色均已实测。这次测试中，生成 1.09 秒的混读语音用了约 4 分钟。ESP32-S3 已通过交叉编译，尚未上板实测。",
+    boardPlan="我们会针对 ESP32 优化矩阵运算和波形生成，缩短首段等待时间和整句合成时间，并在 S3 真机上测试双核并行。我们会保留三种音色和 24 kHz 输出，逐项与桌面版对照音质。",
+    boardTitle="试听 C3 真机样音，查看合成用时",
+    sample="试听", length="时长", elapsed="合成用时",
+    boardNote="音频由开发板通过 USB 传回，保留原始 24 kHz PCM。每项测一次，耗时含传输。点击试听才会加载对应的 WAV 文件。",
     about="关于 KornTTS", why="为什么叫 Korn？",
     name=f'古诺尔斯语 <a href="{WIKI}"><i>korn</i></a> 意为谷粒或种子。UllrAI 得名于北欧神话中的乌勒尔（Ullr）。我们在一粒谷物里画了一段声波，呼应把完整语音引擎装进极小空间的想法。',
     how="声音是怎样生成的？",
@@ -97,7 +114,25 @@ def schema(page):
     return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
 
 
+def board_rows(page):
+    rows = []
+    for preset, line, elapsed, _ in measurements:
+        path = f"esp32/{preset}.wav"
+        with wave.open(str(OUT / path)) as audio:
+            seconds = audio.getnframes() / audio.getframerate()
+        label = f"{page['sample']} · {page[preset]} · {line}"
+        rows.append(
+            f'<tr><td><a class="sample" href="/{path}" aria-label="{escape(label)}">'
+            f'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3L17 10 5 17Z"/></svg>'
+            f'{escape(line)}</a></td><td>{page[preset]}</td>'
+            f'<td>{seconds:.3f} s</td><td>{elapsed:.2f} s</td></tr>'
+        )
+    return "\n".join(rows)
+
+
 OUT.mkdir(parents=True, exist_ok=True)
+shutil.copytree("web/esp32", OUT / "esp32", dirs_exist_ok=True)
+measurements = json.loads(Path("web/esp32/measurements.json").read_text())
 for path in [WASM, "wasm/korntts.mjs", "web/app.mjs", "web/worker.mjs", "web/style.css",
              "assets/icon.svg", "assets/social.png", "assets/github.svg"]:
     shutil.copyfile(path, OUT / Path(path).name)
@@ -117,7 +152,7 @@ for folder, page in [(OUT, en), (OUT / "zh", zh)]:
         for code in (primary, second, "mix")
     )
     (folder / "index.html").write_text(template.substitute(
-        **page, **common, schema=schema(page), initial=escape(examples[primary][0]), exampleButtons=buttons
+        **page, **common, schema=schema(page), boardRows=board_rows(page), initial=escape(examples[primary][0]), exampleButtons=buttons
     ))
 (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {ROOT}sitemap.xml\n")
 (OUT / "sitemap.xml").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>

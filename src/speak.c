@@ -54,7 +54,11 @@ const char *tts_voice(const char *text, const char *voice, TtsOptions opt, TtsSi
     int mixed = 0;
     // Keep one voice setting even across complete sentences in another language.
     for (int k = 1; k < count; ++k) mixed |= u[k].english != u[0].english;
+#ifdef KORN_STREAM
+    const float *model = load_acoustic_model();
+#else
     float *model = load_acoustic_model();
+#endif
     if (!model) error = "Out of memory";
     for (int i = 0; !error && i < count;) {
         int j = phrase_end(u, i, count, mixed);
@@ -78,7 +82,9 @@ const char *tts_voice(const char *text, const char *voice, TtsOptions opt, TtsSi
         i = j;
     }
     free(u);
+#ifndef KORN_STREAM
     free(model);
+#endif
     return error;
 }
 const char *tts_speak(const char *text, TtsOptions opt, TtsSink sink, void *user) {

@@ -88,7 +88,24 @@ td, th { padding: 12px 0; border-bottom: 1px solid #e8e8e8; }
 th { padding-top: 0; text-align: left; font-weight: 450; color: var(--quiet); }
 td:last-child, th:last-child { text-align: right; }
 td:last-child { font: 14px var(--mono); }
-tr:first-child td { font-weight: 650; }
+section:not(.board) tr:first-child td { font-weight: 650; }
+.board h3 { display: flex; align-items: center; gap: 10px; }
+.stage { font: 500 12px/1.5 var(--mono); border: 1px solid #ccc; border-radius: 12px; padding: 2px 9px; letter-spacing: normal; }
+.captures { margin-top: 24px; border-top: 1px solid var(--line); }
+.captures summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; padding: 17px 0; font-weight: 550; }
+.captures summary::-webkit-details-marker { display: none; }
+.captures summary::after { content: "+"; font: 23px/1 var(--mono); }
+.captures[open] summary::after { content: "−"; }
+.captures p { margin: 0; font-size: 14px; }
+.board table { margin-top: 20px; }
+.board td { padding-block: 6px; }
+.board td:nth-child(3) { font: 14px var(--mono); }
+.board th:nth-child(3), .board td:nth-child(3) { text-align: right; }
+.sample { display: inline-flex; align-items: center; gap: 10px; min-height: 42px; text-decoration: none; font-weight: 550; }
+.sample svg { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #000; color: #fff; padding: 7px; stroke: none; fill: currentColor; }
+.sample:hover svg { background: #444; }
+.sample.playing svg { background: #fff; color: #000; box-shadow: 0 0 0 1px black inset; }
+.sample.playing path { d: path("M4 3H8V17H4ZM12 3H16V17H12Z"); }
 small { display: block; margin-top: 14px; color: var(--quiet); line-height: 1.5; }
 footer { font-size: 14px; gap: 22px; padding: 30px 0; border-top: 1px solid var(--line); }
 footer span { margin-right: auto; }
@@ -190,6 +207,12 @@ footer a:hover { text-decoration: underline; }
   th:nth-child(2) { width: 21%; }
   th:nth-child(3) { width: 28%; }
   td:last-child { font-size: 12px; }
+  .board table { table-layout: auto; }
+  .board th { width: auto; }
+  .board td, .board th { white-space: nowrap; }
+  .board td:nth-child(3) { font-size: 12px; }
+  .sample { gap: 6px; }
+  .sample svg { width: 24px; height: 24px; padding: 5px; }
   td:not(:last-child) { padding-right: 5px; }
   td { overflow-wrap: anywhere; }
   .intro p { font-size: 13px; }

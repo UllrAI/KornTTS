@@ -126,7 +126,38 @@ function pause(position) {
   draw();
 }
 
+// Board captures are fetched only on request. Keep the editor and its buffer intact.
+let preview;
+function stopPreview() {
+  if (!preview) return;
+  preview.audio.pause();
+  preview.link.classList.remove('playing');
+  preview.link.removeAttribute('aria-current');
+  preview = null;
+}
+for (const link of document.querySelectorAll('.sample')) {
+  link.onclick = event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (preview?.link === link) return stopPreview();
+    stopPreview();
+    autoPlay = false;
+    pause();
+    const audio = new Audio(link.href);
+    preview = { link, audio };
+    link.classList.add('playing');
+    link.setAttribute('aria-current', 'true');
+    audio.onended = () => { if (preview?.audio === audio) stopPreview(); };
+    audio.play().catch(() => {
+      if (preview?.audio !== audio) return;
+      stopPreview();
+      location.assign(link.href);
+    });
+  };
+}
+
 function begin(seeking = false) {
+  stopPreview();
   if (offset >= duration) offset = 0;
   source = context.createBufferSource();
   source.buffer = buffer;

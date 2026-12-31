@@ -6,6 +6,7 @@
 #include <string.h>
 
 static float clip(float x, float lo, float hi) { return fminf(fmaxf(lo, x), hi); }
+#ifndef KORN_STREAM
 static int word(const unsigned char *p) { return p[0] + 256 * p[1]; }
 
 #include "entropy.h"
@@ -43,8 +44,44 @@ static float *unpack(const unsigned char *p, int size) {
     return w;
 }
 
+#define PROJECTION_SIZE(in, out) (((in) + 1) * (out))
+#else
+#define PROJECTION_SIZE(in, out) (1 + 16 * (out))
+
+// Each palette holds all original weights in a row, followed by its bias.
+// Keep the same four accumulators and summation order as dense inference.
+static void flash_linear(const float *w, int in, int out, const float *x, float *y) {
+    const unsigned char *ix = codes + (int)*w++;
+    int stride = in == 112 && out == 112 ? 32 : 16;
+    for (int i = 0; i < out; ++i, w += stride) {
+        float a = 0, b = 0, c = 0, d = 0;
+        for (int j = 0; j < in; j += 4) {
+            if (stride == 16) {
+                int p = *ix++, q = *ix++;
+                a += x[j] * w[p & 15];
+                b += x[j + 1] * w[p >> 4];
+                c += x[j + 2] * w[q & 15];
+                d += x[j + 3] * w[q >> 4];
+            } else {
+                a += x[j] * w[*ix++];
+                b += x[j + 1] * w[*ix++];
+                c += x[j + 2] * w[*ix++];
+                d += x[j + 3] * w[*ix++];
+            }
+        }
+        y[i] = w[stride - 1] + (a + b + c + d);
+    }
+}
+#endif
+
 // Affine projections are stored as rows followed by one bias per output.
 static void linear(const float *w, int in, int out, const float *x, float *y) {
+#ifdef KORN_STREAM
+    if (out > 4) {
+        flash_linear(w, in, out, x, y);
+        return;
+    }
+#endif
     const float *bias = w + out * in;
     for (int i = 0; i < out; i++) {
         float a = 0, b = 0, c = 0, d = 0;
@@ -67,14 +104,26 @@ static void normalize(float *x, int size) {
         x[j] *= scale;
 }
 
+static void residual(const float *up, const float *mix, int width, int hidden,
+                     float *r, const float *center, float *out) {
+    const float *down = up + PROJECTION_SIZE(width, hidden);
+    float h[MAX_EXPANSION];
+    linear(up, width, hidden, r, h);
+    for (int j = 0; j < hidden; j++)
+        h[j] /= 1 + expf(-1.6f * h[j]);
+    linear(down, hidden, width, h, r);
+    for (int j = 0; j < width; j++)
+        out[j] = center[j] + mix[j] * r[j];
+}
+
 // Temporal taps are layer-specific. The larger pointwise projections are shared.
 static void stack(const float *layer, const float *matrices, int width, int hidden, int groups,
                   const int *steps, float *x, int n, float *tmp) {
-    int stride = width * hidden;
+    int up_size = PROJECTION_SIZE(width, hidden);
+    int stride = up_size + PROJECTION_SIZE(hidden, width);
     for (int l = 0; steps[l]; l++, layer += 8 * width) {
         int d = steps[l];
-        const float *up = matrices + (l % groups) * (2 * stride + width + hidden);
-        const float *down = up + stride + hidden;
+        const float *up = matrices + (l % groups) * stride;
         const float *gain = layer + 5 * width, *bias = gain + width, *mix = bias + width;
         for (int i = 0; i < n; i++) {
             float *r = tmp + i * width;
@@ -90,13 +139,8 @@ static void stack(const float *layer, const float *matrices, int width, int hidd
                 r[j] = r[j] * gain[j] + bias[j];
         }
         for (int i = 0; i < n; i++) {
-            float h[MAX_EXPANSION], *r = tmp + i * width;
-            linear(up, width, hidden, r, h);
-            for (int j = 0; j < hidden; j++)
-                h[j] /= 1 + expf(-1.6f * h[j]);
-            linear(down, hidden, width, h, r);
-            for (int j = 0; j < width; j++)
-                x[i * width + j] += mix[j] * r[j];
+            float *center = x + i * width;
+            residual(up, mix, width, hidden, tmp + i * width, center, center);
         }
     }
     for (int i = 0; i < n; i++)

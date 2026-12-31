@@ -8,13 +8,16 @@
 enum { HOP = 192 };
 enum { WINDOW = 4 * HOP, HISTORY = WINDOW - HOP, FFT = 1024, PAD = (FFT - WINDOW) / 2 };
 static const double PI = 3.14159265358979323846;
-_Static_assert(TTS_RATE == 24000 && TTS_BLOCK >= HOP, "Incompatible PCM format");
+_Static_assert(TTS_RATE == 24000 && (int)TTS_BLOCK >= HOP, "Incompatible PCM format");
 
 typedef struct {
     float re, im;
 } Complex;
 
 typedef struct {
+#ifdef KORN_STREAM
+    Spectrum queue[3];
+#endif
     double cycles;
     uint32_t seed;
     float window[WINDOW], tail[HISTORY];
@@ -164,7 +167,11 @@ static void overlap(Renderer *s) {
     }
 }
 
+#ifdef KORN_STREAM
+int render_stream(NextFrame next, void *state, int count, TtsSink sink, void *user) {
+#else
 int render(const Spectrum *frames, int count, TtsSink sink, void *user) {
+#endif
     if (count <= 0) return 0;
     Renderer *s = calloc(1, sizeof *s);
     if (!s) return -2;
@@ -173,12 +180,27 @@ int render(const Spectrum *frames, int count, TtsSink sink, void *user) {
     // Hop i enters on the right. The center is i-1 and the completed hop is i-3.
     int status = 0;
     size_t n = (size_t)count;
+#ifdef KORN_STREAM
+    next(state, 0, s->queue + 2);
+#endif
     for (size_t i = 0; i < n + 3; ++i) {
+#ifdef KORN_STREAM
+        if (i <= n) {
+            s->queue[0] = s->queue[1];
+            s->queue[1] = s->queue[2];
+        }
+        if (i + 1 < n) next(state, (int)i + 1, s->queue + 2);
+        const Spectrum *a = i < n ? s->queue + 1 : NULL;
+        const Spectrum *b = i + 1 < n ? s->queue + 2 : a;
+        analyse(s, a, b, i == 0);
+        filter(s, s->queue + (i ? 0 : 1));
+#else
         const Spectrum *a = i < n ? frames + i : NULL;
         const Spectrum *b = i + 1 < n ? a + 1 : a;
         analyse(s, a, b, i == 0);
         size_t center = i ? i - 1 : 0;
         filter(s, &frames[center < n ? center : n - 1]);
+#endif
         overlap(s);
         if (i >= 3 && sink(user, s->pcm, HOP)) {
             status = -1;

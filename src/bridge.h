@@ -8,6 +8,25 @@ static const uint8_t anchor[] = {
     0, 0, 0, 0, 0
 };
 
+static int mapped(int code) {
+    int en = code - EN_OFFSET;
+    if (en < 0 || !anchor[en / 4]) return code;
+    int id = anchor[en / 4];
+    return id + (id >= 30 && !(en & 2) ? 4 : 0);
+}
+
+static void transfer_frame(int code, float *z, const float *guide, int voiced) {
+    if (code < EN_OFFSET) return;
+    int id = (code - EN_OFFSET) / 4;
+    float amount = !anchor[id] ? 0 : id <= 16 ? .24f : .06f;
+    for (int j = 0; j < DEPTH; ++j) {
+        float shift = voiced && j < 56 ? offset[j] : 0;
+        z[j] += shift / 32.f;
+        z[j] += amount * (guide[j] - z[j]);
+    }
+}
+
+#ifndef KORN_STREAM
 // Replace decoder activations with spectral coordinates, one frame at a time.
 static void project(const float *w, const Phone *p, int tokens, float *x, float *tmp, int n) {
     _Static_assert(DEPTH == 112, "in-place spectral projection");
@@ -27,10 +46,7 @@ static void bridge(const float *w, Sentence *s, int tokens, int steps, float *a,
     int original[LIMIT];
     for (int t = 0; t < tokens; ++t) {
         original[t] = s->phones[t].id;
-        int en = original[t] - EN_OFFSET;
-        if (en < 0) continue;
-        int id = anchor[en / 4];
-        if (id) s->phones[t].id = id + (id >= 30 && !(en & 2) ? 4 : 0);
+        s->phones[t].id = mapped(original[t]);
     }
     int count = 2 * steps;
     float *guide = tmp + count * DEPTH;
@@ -46,15 +62,8 @@ static void bridge(const float *w, Sentence *s, int tokens, int steps, float *a,
             i = end;
             continue;
         }
-        int id = (p->id - EN_OFFSET) / 4;
-        float amount = !anchor[id] ? 0 : id <= 16 ? .24f : .06f;
-        for (; i < end; ++i) {
-            float *z = x + i * DEPTH;
-            for (int j = 0; j < DEPTH; ++j) {
-                float shift = frames[i].voiced && j < 56 ? offset[j] : 0;
-                z[j] += shift / 32.f;
-                z[j] += amount * (guide[i * DEPTH + j] - z[j]);
-            }
-        }
+        for (; i < end; ++i)
+            transfer_frame(p->id, x + i * DEPTH, guide + i * DEPTH, frames[i].voiced);
     }
 }
+#endif
