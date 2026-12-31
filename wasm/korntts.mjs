@@ -23,7 +23,7 @@ export async function loadKorn(source = new URL('./korntts.wasm', import.meta.ur
   return {
     sampleRate: api.rate(),
     bytes: bytes.byteLength,
-    speak(text, { voice = 'female', speed = 1, pitch = 225 } = {}) {
+    speak(text, { voice = 'child', speed = 1, pitch = 225 } = {}) {
       if (typeof text !== 'string' || !text.trim() || text.includes('\0')) throw new TypeError('text');
       if (!presets.includes(voice) || !(speed >= 0.6 && speed <= 1.6 && pitch >= 160 && pitch <= 300))
         throw new RangeError('options');

@@ -1,6 +1,7 @@
 """Publish both locales from the very same WebAssembly build."""
 import json
 import shutil
+from html import escape
 from pathlib import Path
 from string import Template
 
@@ -17,8 +18,8 @@ size = WASM.stat().st_size
 if not (0 < size < 300000):
     raise SystemExit("Check the published size claim before releasing this build")
 kb = f"{size / 1000:.1f}"
-initial = "Good morning! 今天阳光很好，一起去公园走走吧。"
-common = dict(root=ROOT, repo=REPO, anytts=TINY, kokoro=KOKORO, catalog=CATALOG, size=f"{size:,}", initial=initial)
+examples = json.loads(Path("web/examples.json").read_text())
+common = dict(root=ROOT, repo=REPO, anytts=TINY, kokoro=KOKORO, catalog=CATALOG, size=f"{size:,}", examples=json.dumps(examples, ensure_ascii=False).replace("<", "\\u003c"))
 en = dict(
     lang="en", url=ROOT, locale="en_US", otherlocale="zh_CN", home="/",
     language="English", choose="Language", currentEn='aria-current="page"', currentZh="",
@@ -26,7 +27,7 @@ en = dict(
     description=f"Try KornTTS by UllrAI, a {kb} KB text-to-speech engine for Mandarin, English and mixed text. Choose a voice, listen in your browser and save a 24 kHz WAV.",
     alt="KornTTS. Mandarin + English. 3 voices. Under 300 KB.",
     headline=f"Text to speech<br>in {kb} KB.", tagline="<strong>Mandarin + English.</strong> Three voices. Fully offline.",
-    demo="Text to speech demo", example="Try", mixed="Mixed", enter="Type or paste Mandarin or English text…",
+    demo="Text to speech demo", shuffle="Shuffle", mixed="Mixed", enter="Type or paste Mandarin or English text…",
     clear="Clear", voice="Voice", female="Female", male="Male", child="Child", speed="Speed", pitch="Pitch",
     load="Loading", seek="Seek in audio", download="Download WAV", nojs="Enable JavaScript and WebAssembly to listen.",
     local="Your text stays on this device.", research="Non-commercial research only",
@@ -41,7 +42,7 @@ en = dict(
     how="How is the voice made?",
     architecture="A compact neural network predicts timing, pitch and spectral detail. Two codebooks capture recurring patterns. A harmonic and noise synthesizer turns them into sound. The child preset is a transformation of the same voice. Names, accents and language switches can still sound uneven.",
     offline="Can I use it offline?",
-    privacy=f'Once loaded, this page synthesizes speech locally in a Web Worker. For offline use after closing the page, download the <a href="{REPO}/releases/latest">standalone CLI</a>. The demo exports mono 24 kHz, 16-bit WAV files.',
+    privacy=f'Once loaded, this page synthesizes speech locally in a Web Worker. For offline use after closing the page, download the <a href="{REPO}/releases/latest">standalone CLI</a>. The demo exports mono 24 kHz, 16-bit WAV files. The official site uses Umami to count page views, shuffles, plays and downloads. Text and audio stay on your device.',
     license="Can I use this commercially?",
     rights=f'Original code is available under <a href="/LICENSE.txt">Apache 2.0</a>. The <a href="/MODEL-LICENSE.txt">bundled parameters</a> are for non-commercial research only. No commercial clearance for the voice or generated audio is included. See <a href="/NOTICE.txt">data and model credits</a>.',
     source="Source", issue="Report an issue", notices="Notices")
@@ -51,8 +52,8 @@ zh = dict(
     title="KornTTS 中文语音合成与中英混读｜不到 300 KB 的离线文字转语音引擎",
     description=f"在线体验 UllrAI 的 KornTTS。仅 {kb} KB 的离线语音合成引擎，支持普通话、英语和中英混读。选择女声、男声或童声，调节语速和音高，在浏览器本地生成并下载 24 kHz WAV。",
     alt="KornTTS，两种语言，三种音色，不到 300 KB。",
-    headline=f"中英文语音合成<br>只需 {kb} KB", tagline="<strong>中英混读，三种音色。</strong>女声、男声、童声，全在本地。",
-    demo="文字转语音体验", example="示例", mixed="中英混读", enter="输入或粘贴中文、英文，试试中英混读…", clear="清空",
+    headline=f"中英文语音合成<br>只需 {kb} KB", tagline="<strong>中英混读，三种音色。</strong>女声、男声、童声。",
+    demo="文字转语音体验", shuffle="随机例句", mixed="混读", enter="输入或粘贴中文、英文，试试中英混读…", clear="清空",
     voice="音色", female="女声", male="男声", child="童声", speed="语速", pitch="音高", load="加载中",
     seek="播放进度", download="下载 WAV", nojs="请启用 JavaScript 和 WebAssembly 来试听。",
     local="文字仅在本机处理", research="内置模型仅供非商业研究",
@@ -67,7 +68,7 @@ zh = dict(
     how="声音是怎样生成的？",
     architecture="小型神经网络预测时长、音高和频谱细节。两张码本存储反复出现的频谱特征，再由谐波与噪声合成器生成声音。童声来自同一声学模型的参数变换。多音字、专名和语言切换有时仍不自然。",
     offline="可以完全离线使用吗？",
-    privacy=f'本页加载后，通过浏览器的 Web Worker 在本地合成语音，可以下载 24 kHz 单声道、16 位 WAV。需要在关闭网页后离线使用，请下载<a href="{REPO}/releases/latest">独立命令行程序</a>。',
+    privacy=f'本页加载后，通过浏览器的 Web Worker 在本地合成语音，可以下载 24 kHz 单声道、16 位 WAV。需要在关闭网页后离线使用，请下载<a href="{REPO}/releases/latest">独立命令行程序</a>。本站使用 Umami 统计页面访问、随机例句、播放和下载次数，不上传输入文字或音频。',
     license="能用在商业产品里吗？",
     rights='原创代码采用 <a href="/LICENSE.txt">Apache 2.0</a> 许可。<a href="/MODEL-LICENSE.txt">内置参数</a>仅供非商业研究，没有提供音色或生成语音的商业授权。详见<a href="/NOTICE.txt">数据与模型来源</a>。',
     source="源代码", issue="反馈问题", notices="许可声明")
@@ -83,6 +84,7 @@ def schema(page):
         {**app, "@type": "WebApplication", "name": "KornTTS", "url": ROOT, "publisher": org,
          "applicationCategory": "MultimediaApplication", "operatingSystem": "Any",
          "browserRequirements": "WebAssembly and Web Workers", "isAccessibleForFree": True,
+         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "url": page["url"]},
          "image": ROOT+"social.png", "sameAs": REPO, "inLanguage": ["en", "zh-Hans"],
          "license": ROOT+"MODEL-LICENSE.txt", "description": page["description"]},
         {"@type": "WebPage", "@id": page["url"]+"#page", "url": page["url"], "isPartOf": site,
@@ -104,7 +106,16 @@ with (OUT / "NOTICE.txt").open("a") as notice:
 template = Template(Path("web/index.html").read_text())
 for folder, page in [(OUT, en), (OUT / "zh", zh)]:
     folder.mkdir(exist_ok=True)
-    (folder / "index.html").write_text(template.substitute(**page, **common, schema=schema(page)))
+    primary = page["lang"][:2]
+    second = "en" if primary == "zh" else "zh"
+    labels = {"zh": "中文", "en": "English", "mix": page["mixed"]}
+    buttons = "\n        ".join(
+        f'<button data-example="{code}" aria-pressed="{str(code == primary).lower()}">{labels[code]}</button>'
+        for code in (primary, second, "mix")
+    )
+    (folder / "index.html").write_text(template.substitute(
+        **page, **common, schema=schema(page), initial=escape(examples[primary][0]), exampleButtons=buttons
+    ))
 (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {ROOT}sitemap.xml\n")
 (OUT / "sitemap.xml").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

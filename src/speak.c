@@ -37,7 +37,7 @@ static int phrase_end(const Unit *u, int i, int count, int mixed) {
 
 const char *tts_voice(const char *text, const char *voice, TtsOptions opt, TtsSink sink,
                       void *user) {
-    static const char *const names[] = {TTS_DEFAULT_VOICE, "male", "child"};
+    static const char *const names[] = {"female", "male", "child"};
     if (!text || !voice || !sink || !(opt.speed >= .6f && opt.speed <= 1.6f) ||
         !(opt.pitch_hz >= 160 && opt.pitch_hz <= 300))
         return "Invalid argument";

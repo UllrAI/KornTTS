@@ -30,7 +30,7 @@ def check(exe, rate=24000, presets=("female", "male", "child")):
                 for v in presets
             ]
             assert len(set(voices)) == 3
-            assert speak(words, "--flat") == voices[0]
+            assert speak(words, "--flat") == voices[presets.index("child")]
         for v in presets:
             args = ["--voice", v]
             data = speak("欢迎回来！The door is open.", *args)

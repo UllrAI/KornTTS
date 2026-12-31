@@ -1,10 +1,10 @@
 [![KornTTS — Mandarin + English. 3 voices. Under 300 KB.](assets/banner.png)](https://korntts.ullrai.com/)
 
-**[Listen in your browser](https://korntts.ullrai.com/)** · [中文文档](README.zh-CN.md) · [Download](https://github.com/UllrAI/KornTTS/releases/latest) · [C API](include/tts.h) · [Contributing](CONTRIBUTING.md)
+**[Listen in your browser](https://korntts.ullrai.com/)** · [中文文档](README.zh-CN.md) · [Download](https://github.com/UllrAI/KornTTS/releases/latest) · [C API](include/tts.h) · [Contributing](CONTRIBUTING.md) · [Brand](BRANDING.md)
 
 # KornTTS
 
-**Mandarin and English in the same sentence. Three voices in 291,261 bytes.** That includes the WebAssembly engine, pronunciation tables and all the voice parameters. The standalone Apple Silicon executable is 282,952 bytes. Pick one and run locally, even with the network disconnected.
+**Mandarin and English in the same sentence. Three voices in 290,530 bytes.** That includes the WebAssembly engine, pronunciation tables and all the voice parameters. The standalone Apple Silicon executable is 282,936 bytes. Pick one and run locally, even with the network disconnected.
 
 KornTTS by UllrAI reads mixed sentences in one call. Female, male and child presets share a quantized acoustic model. The renderer produces 24 kHz mono PCM16 with no system voices, recorded snippets or inference service.
 
@@ -12,16 +12,18 @@ KornTTS by UllrAI reads mixed sentences in one call. Female, male and child pres
 
 ## Hear it
 
+Try [the demo](https://korntts.ullrai.com/). Choose **Shuffle** for a new example or click a language repeatedly to cycle through it. Listen to everyday sentences, Mandarin characters with multiple readings, tongue twisters and code switches. The default is the child voice in the demo, CLI, C and JavaScript APIs.
+
 Get the [macOS arm64 archive](https://github.com/UllrAI/KornTTS/releases/latest) and run these commands inside the extracted folder. The executable targets macOS 12+ and is not notarized. Alternatively, build it from source below.
 
 ```sh
 ./korntts '天快黑了。Shall we go home?' dusk.wav
 ./korntts --voice male --speed 0.95 'The next stop is Central Park.' park.wav
-./korntts --voice child '我可以再听一次吗？' again.wav
+./korntts --voice female '我可以再听一次吗？' again.wav
 afplay dusk.wav
 ```
 
-Choose a new filename each time. Existing files are protected. Use `--voice female` (default), `male` or `child`, `--speed` from 0.6 to 1.6, and `--pitch` from 160 to 300 Hz (reference 225). Use `--flat` for pitch diagnostics.
+Choose a new filename each time. Existing files are protected. Use `--voice child` (default), `female` or `male`, `--speed` from 0.6 to 1.6, and `--pitch` from 160 to 300 Hz (reference 225). Use `--flat` for pitch diagnostics.
 
 Pass the whole passage in one call so the engine can keep the same voice across languages. Numbered pinyin such as `yin2hang2` can override a Mandarin reading. The front end handles common numerals, English words, initials and some quantities. Coverage is finite. Names, polyphonic characters, connected English and unusual symbols can cause mistakes or an input error.
 
@@ -33,7 +35,7 @@ Extract the [WebAssembly archive](https://github.com/UllrAI/KornTTS/releases/lat
 import { loadKorn, wav } from './korntts.mjs';
 
 const engine = await loadKorn();
-const pcm = engine.speak('Ready? 我们出发吧。', { voice: 'female', speed: 1 });
+const pcm = engine.speak('Ready? 我们出发吧。', { speed: 1 });
 const file = wav(pcm, engine.sampleRate);
 const audio = new Audio(URL.createObjectURL(new Blob([file], { type: 'audio/wav' })));
 document.querySelector('button').onclick = () => audio.play();
@@ -67,7 +69,7 @@ The SDK installer verifies the WASI SDK 35 archive. Skip it if you already have 
 
 | Project | File | Bytes | Languages | Voices |
 | --- | --- | ---: | --- | --- |
-| **KornTTS** | [WASM](web/korntts.wasm) | **291,261** | Mandarin + English, mixed | 3 · Female, male, child |
+| **KornTTS** | [WASM](web/korntts.wasm) | **290,530** | Mandarin + English, mixed | 3 · Female, male, child |
 | [AnyTTS-zh Tiny](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 332,964 | Mandarin | 1 · Female |
 | [AnyTTS-zh S](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 1,261,874 | Mandarin | 1 · Female |
 | [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx) | Quantized ONNX | 92,361,116 | 8 including Mandarin and English | [54 separate voices](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) |

@@ -71,6 +71,43 @@ static void phrasing(const Phone *p, int count, Spectrum *f) {
     }
 }
 
+// Measure the local register on either side of a switch, ignoring
+// unvoiced consonants and stopping at the next pause or language boundary.
+static float register_hz(const Phone *p, const Spectrum *f, int at, int step, int *span) {
+    int voiced = 0;
+    float total = 0;
+    *span = 0;
+    for (p += step; p->id >= 9 && *span < 36; p += step) {
+        for (int j = 0; j < 2 * p->length && *span < 36; ++j, at += step) {
+            if (*span < 22 && f[at].voiced) {
+                total += f[at].hz;
+                voiced++;
+            }
+            ++*span;
+        }
+    }
+    return voiced >= 4 ? total / voiced : 0;
+}
+
+// Ease only large jumps into English. Leave Mandarin tones, intentional
+// pauses, complete sentences and all phoneme durations untouched.
+static void link_pitch(const Phone *p, int tokens, Spectrum *f) {
+    int at = 2 * p[0].length;
+    for (int k = 1; k < tokens - 2; ++k) {
+        int left = at - 1;
+        at += 2 * p[k].length;
+        if (p[k].id || p[k + 1].id < EN_OFFSET) continue;
+        int span;
+        float zh = register_hz(p + k, f, left, -1, &span);
+        float en = register_hz(p + k, f, at, 1, &span);
+        if (!zh || !en) continue;
+        float delta = zh / en - 1;
+        float shift = clip(.5f * (delta - clip(delta, -.14f, .14f)), -.08f, .08f);
+        for (int j = 0; j < span; ++j)
+            f[at + j].hz *= 1 + shift * (1 - j / 36.f);
+    }
+}
+
 // Smooth only stable voiced runs. Leave stops and rapid pitch changes intact.
 static void sustain(Spectrum *f, int count, int flat) {
     Spectrum past = f[0];

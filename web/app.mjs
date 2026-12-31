@@ -1,13 +1,23 @@
 const $ = selector => document.querySelector(selector);
+// The public demo tracks actions only. Do not load analytics on forks or localhost.
+if (location.hostname === 'korntts.ullrai.com') {
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://track.pixmiller.com/script.js';
+  Object.assign(script.dataset, {
+    websiteId: '86a630b1-8298-4735-9fa7-52fd18060839', domains: location.hostname,
+    excludeSearch: 'true', excludeHash: 'true', doNotTrack: 'true'
+  });
+  document.head.append(script);
+}
+
 const zh = document.documentElement.lang.startsWith('zh');
 const t = (en, cn) => zh ? cn : en;
 const text = $('#text'), play = $('#play'), seek = $('#seek'), download = $('#download');
 const speed = $('#speed'), pitch = $('#pitch'), notice = $('#notice');
-const examples = {
-  mix: text.defaultValue,
-  zh: '海边的风有点凉。天黑之前，我们沿着小路慢慢走回去吧。',
-  en: 'The rain has stopped. Shall we go for a walk before dinner?'
-};
+const examples = JSON.parse($('#examples').textContent);
+const allExamples = Object.values(examples).flat();
+let remaining = [];
 const errors = {
   load: t('Could not load the engine. Reload the page to retry.', '引擎加载失败，请刷新重试。'),
   length: t('The audio would exceed five minutes. Try a shorter passage.', '音频超过五分钟，请缩短文字。'),
@@ -116,7 +126,7 @@ function pause(position) {
   draw();
 }
 
-function begin() {
+function begin(seeking = false) {
   if (offset >= duration) offset = 0;
   source = context.createBufferSource();
   source.buffer = buffer;
@@ -124,6 +134,7 @@ function begin() {
   source.onended = () => pause(duration);
   start = context.currentTime - offset;
   source.start(0, offset);
+  if (!seeking) window.umami?.track('audio_play');
   label();
   frame = requestAnimationFrame(tick);
 }
@@ -167,7 +178,7 @@ function update() {
   $('#pitchLabel').value = pitch.value + ' Hz';
   $('#counter').textContent = text.value.length + ' / ' + text.maxLength;
   for (const button of document.querySelectorAll('[data-example]'))
-    button.setAttribute('aria-pressed', String(examples[button.dataset.example] === text.value));
+    button.setAttribute('aria-pressed', String(examples[button.dataset.example].includes(text.value)));
   timer = setTimeout(render, 280);
 }
 
@@ -220,6 +231,9 @@ worker.onmessage = ({ data }) => {
 };
 
 play.onclick = toggle;
+download.addEventListener('click', () => {
+  if (download.href) window.umami?.track('wav_download');
+});
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
     e.preventDefault();
@@ -229,10 +243,22 @@ document.addEventListener('keydown', e => {
 seek.oninput = () => {
   const playing = Boolean(source);
   pause(seek.value*duration);
-  if (playing && offset < duration) begin();
+  if (playing && offset < duration) begin(true);
 };
 for (const button of document.querySelectorAll('[data-example]'))
-  button.onclick = () => { text.value = examples[button.dataset.example]; update(); };
+  button.onclick = () => {
+    const group = examples[button.dataset.example];
+    text.value = group[(group.indexOf(text.value) + 1) % group.length];
+    update();
+  };
+$('#shuffle').onclick = () => {
+  remaining = remaining.filter(line => line !== text.value);
+  if (!remaining.length) remaining = allExamples.filter(line => line !== text.value);
+  const index = Math.floor(Math.random() * remaining.length);
+  text.value = remaining.splice(index, 1)[0];
+  window.umami?.track('example_shuffle');
+  update();
+};
 $('#clear').onclick = () => { text.value = ''; update(); text.focus(); };
 for (const control of document.querySelectorAll('textarea, .settings input'))
   control.addEventListener('input', update);
@@ -255,7 +281,8 @@ languages.addEventListener('click', event => {
   if (!event.target.closest('a') || event.metaKey || event.ctrlKey || event.shiftKey) return;
   try {
     sessionStorage.setItem(draft, JSON.stringify({
-      text: text.value, speed: speed.value, pitch: pitch.value, voice: $('input[name=voice]:checked').value
+      text: allExamples.includes(text.value) ? null : text.value,
+      speed: speed.value, pitch: pitch.value, voice: $('input[name=voice]:checked').value
     }));
   } catch { /* Storage is optional. */ }
 });
@@ -263,7 +290,7 @@ try {
   const state = JSON.parse(sessionStorage.getItem(draft));
   sessionStorage.removeItem(draft);
   if (state) {
-    text.value = state.text;
+    text.value = state.text ?? text.defaultValue;
     speed.value = state.speed;
     pitch.value = state.pitch;
     for (const radio of document.querySelectorAll('input[name=voice]')) radio.checked = radio.value === state.voice;

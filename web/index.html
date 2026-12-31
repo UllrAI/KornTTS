@@ -27,6 +27,7 @@
   <meta name="twitter:image" content="${root}social.png">
   <meta name="twitter:image:alt" content="$alt">
   <script type="application/ld+json">$schema</script>
+  <script type="application/json" id="examples">$examples</script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.mjs"></script>
 </head>
@@ -59,12 +60,13 @@
   <section class="studio" aria-label="$demo">
     <div class="editor">
       <div class="examples">
-        <span>$example</span>
-        <button data-example="mix">$mixed</button>
-        <button data-example="zh">中文</button>
-        <button data-example="en">English</button>
+        $exampleButtons
+        <button id="shuffle">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 4-3m6-8c1-1 2-1 3-1h3m-3-3 3 3-3 3"/></svg>
+          $shuffle
+        </button>
       </div>
-      <textarea id="text" maxlength="500" spellcheck="false" autocomplete="off" aria-label="$enter" placeholder="$enter">$initial</textarea>
+      <textarea id="text" autocomplete="off" maxlength="500" spellcheck="false" aria-label="$enter" placeholder="$enter">$initial</textarea>
       <div class="below">
         <button id="clear" aria-label="$clear" title="$clear">
           <svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>$clear
@@ -76,9 +78,9 @@
       <fieldset>
         <legend>$voice</legend>
         <div class="voices">
-          <label><input name="voice" type="radio" value="female" checked><span>$female</span></label>
+          <label><input name="voice" type="radio" value="female"><span>$female</span></label>
           <label><input name="voice" type="radio" value="male"><span>$male</span></label>
-          <label><input name="voice" type="radio" value="child"><span>$child</span></label>
+          <label><input name="voice" type="radio" value="child" checked><span>$child</span></label>
         </div>
       </fieldset>
       <label class="slider" for="speed">$speed <output for="speed" id="speedLabel">1.00×</output></label>

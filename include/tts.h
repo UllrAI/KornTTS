@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define TTS_DEFAULT_VOICE "female"
+#define TTS_DEFAULT_VOICE "child"
 #define TTS_VOICE_LIST "female|male|child"
 enum { TTS_RATE = 24000, TTS_BLOCK = 256 };
 

@@ -8,8 +8,12 @@
 #include "lookup.h"
 
 static int pinyin_id(const char *s, size_t length) {
-    for (size_t i = 0; i < sizeof syllables / sizeof *syllables; i++)
-        if (strlen(syllables[i]) == length && !memcmp(s, syllables[i], length)) return (int)i;
+    const char *p = syllables;
+    for (int id = 0; *p; id++) {
+        size_t n = strlen(p);
+        if (n == length && !memcmp(s, p, n)) return id;
+        p += n + 1;
+    }
     return -1;
 }
 
@@ -40,9 +44,7 @@ static unsigned next_char(const char **text) {
 static int pause_ms(unsigned c) {
     switch (c) {
     case ',':
-    case 0xff0c:
     case ':':
-    case 0xff1a:
         return 165;
     case '-':
     case 0x2013:
@@ -54,12 +56,9 @@ static int pause_ms(unsigned c) {
     case 0x3001:
         return 95;
     case ';':
-    case 0xff1b:
         return 240;
     case '?':
-    case 0xff1f:
     case '!':
-    case 0xff01:
     case '.':
     case 0x3002:
     case 0x2026:
@@ -69,7 +68,6 @@ static int pause_ms(unsigned c) {
     case '\r':
     case ' ':
     case '"':
-    case 0x3000:
     case 0x201c:
     case 0x201d:
     case 0x2018:
@@ -83,8 +81,6 @@ static int pause_ms(unsigned c) {
     case 0x3011:
     case '(':
     case ')':
-    case 0xff08:
-    case 0xff09:
     case 0x300a:
     case 0x300b:
         return 0;
@@ -315,6 +311,12 @@ static int phones(Text *a, const uint8_t *p, int n) {
 
 #include "letters.h"
 
+static int spell_english(Text *a, const char *word) {
+    for (; *word; ++word)
+        if (*word != '\'' && !phones(a, names + 7 * (*word - 'a'), 7)) return 0;
+    return 1;
+}
+
 static int english_word(Text *a, const char *word, int upper, const char *rest) {
     int len = (int)strlen(word);
     uint8_t scratch[64];
@@ -336,11 +338,7 @@ static int english_word(Text *a, const char *word, int upper, const char *rest) 
             if ((scratch[j] & 63) <= 16) sound = 1;
         if (!sound) acronym = 1;
     }
-    if (acronym) {
-        for (int i = 0; i < len; i++)
-            if (word[i] != '\'' && !phones(a, names + 7 * (word[i] - 'a'), 7)) return 0;
-        return 1;
-    }
+    if (acronym) return spell_english(a, word);
     return phones(a, scratch, n);
 }
 
@@ -376,6 +374,31 @@ static int add_han(Text *a, unsigned c) {
 #include "numbers.h"
 #include "quantities.h"
 
+// Remove separators only in complete runs of three-digit groups. A comma
+// followed by a space or a shorter number is still a prosodic boundary.
+static void ungroup(char *s) {
+    char *out = s;
+    while (*s) {
+        if (!number(*s)) {
+            *out++ = *s++;
+            continue;
+        }
+        char *p = s;
+        while (number(*p)) ++p;
+        int valid = p - s <= 3;
+        while (*p == ',' && number(p[1])) {
+            char *start = ++p;
+            while (number(*p)) ++p;
+            if (p - start != 3) valid = 0;
+        }
+        while (s != p) {
+            if (!valid || *s != ',') *out++ = *s;
+            ++s;
+        }
+    }
+    *out = 0;
+}
+
 // The normalized spelling never uses more bytes than the UTF-8 input.
 static char *normalize(const char *text) {
     char *copy = malloc(strlen(text) + 1);
@@ -401,6 +424,7 @@ static char *normalize(const char *text) {
             while (start < text) *dest++ = *start++;
     }
     *dest = 0;
+    if (strchr(copy, ',')) ungroup(copy);
     return copy;
 }
 
@@ -428,6 +452,22 @@ static int parse(const char *s, Text *a) {
                     }
                 }
             }
+            // Periods between capital initials are not sentence breaks.
+            if (upper && len == 1) {
+                while (len < 31 && *s == '.' && s[1] >= 'A' && s[1] <= 'Z' && !alpha(s[2])) {
+                    word[len++] = s[1] | 32;
+                    s += 2;
+                }
+                if (len > 1) {
+                    word[len] = 0;
+                    if (*s == '.') {
+                        const char *next = skip_space(s + 1);
+                        if ((*next >= 'a' && *next <= 'z') || (unsigned char)*next >= 128) ++s;
+                    }
+                    if (!(chinese_context(a, s, 0) ? initials(a, word) : spell_english(a, word))) return -1;
+                    continue;
+                }
+            }
             word[len] = 0;
             int id = lower && number(*s) && !number(s[1]) ? pinyin_id(word, (size_t)len) : -1;
             if (id >= 0 && *s >= '1' && *s <= '5') {
@@ -435,6 +475,12 @@ static int parse(const char *s, Text *a) {
             } else {
                 if (id >= 0 && *s == '0' && !s[1]) return 0;
                 if (!english_word(a, word, upper, s)) return -1;
+                // Keep the word boundary but omit a breath inside a hyphenated compound.
+                if (*s) {
+                    const char *next = s;
+                    unsigned c = next_char(&next);
+                    if ((c == '-' || c == 0x2010 || c == 0x2011) && alpha(*next)) s = next;
+                }
             }
             continue;
         }
@@ -451,9 +497,10 @@ static int parse(const char *s, Text *a) {
                 suffix++;
                 while (number(*suffix)) suffix++;
             }
-            const char *next = suffix + (*suffix == '%');
-            while (*next == ' ') next++;
-            int en = a->n ? a->data[a->n - 1].english : alpha(*next);
+            const char *next = skip_space(suffix + (*suffix == '%'));
+            const Unit *prev = a->n ? a->data + a->n - 1 : NULL;
+            int en = prev && (fraction || prev->pause < 165) ? prev->english
+                                                              : !chinese_context(a, next, 1);
             if (!en && !fraction && *suffix != '%') {
                 int parsed = parse_number(a, &s, end, suffix);
                 if (parsed < 0) return -1;
@@ -463,6 +510,13 @@ static int parse(const char *s, Text *a) {
                 const char *prefix = "百分之";
                 while (*prefix)
                     if (add_han(a, next_char(&prefix)) < 0) return -1;
+                if (end - s <= 12) {
+                    if (!zh_integer(a, s, end, 0)) return -1;
+                    if (end < suffix && (add_han(a, U'点') < 0 || !zh_digits(a, end + 1, suffix)))
+                        return -1;
+                    s = suffix + 1;
+                    continue;
+                }
             }
             if (en && !fraction && end - s <= 9 && *s != '0') {
                 int value = 0;
@@ -549,8 +603,8 @@ static int parse(const char *s, Text *a) {
             if (a->n) {
                 Unit *prev = a->data + a->n - 1;
                 if (ms > prev->pause) prev->pause = ms;
-                if (c == '?' || c == 0xff1f) prev->question = 1;
-                if (c == '!' || c == 0xff01) prev->exclamation = 1;
+                if (c == '?') prev->question = 1;
+                if (c == '!') prev->exclamation = 1;
             }
             continue;
         }
@@ -575,17 +629,7 @@ const char *parse_text(const char *text, Unit **out, int *length) {
         Unit *u = a.data + i;
         while (j < a.n && !a.data[j - 1].pause && a.data[j].english == u->english) j++;
         if (j < a.n && !a.data[j - 1].pause) a.data[j - 1].pause = 65;
-        if (!u->english) {
-            sandhi(u, j - i);
-            for (int k = i; k < j; k++) {
-                Unit *v = a.data + k;
-
-                v->attack = attack[v->id];
-                v->stop = strchr("bdgkptzjcq", syllables[v->id][0]) != NULL;
-                v->weak = v->tone == 5 ||
-                          contains("了一也就还在把被是个和都给又着的得跟到有从才不", v->han);
-            }
-        }
+        if (!u->english) sandhi(u, j - i);
         i = j;
     }
     *out = a.data;

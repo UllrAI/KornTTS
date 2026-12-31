@@ -3,17 +3,6 @@ static int data_quantity(Text *a, const char **cursor, const char *end) {
     const char *s = *cursor;
     if (end - s > 12) return 0;
     int n = (int)(end - s);
-    char grouped[12];
-    if (*end == ',' && n <= 3) {
-        memcpy(grouped, s, n);
-        while (*end == ',' && number(end[1])) {
-            if (n > 9 || !number(end[2]) || !number(end[3]) || number(end[4])) return 0;
-            memcpy(grouped + n, end + 1, 3);
-            n += 3;
-            end += 4;
-        }
-        s = grouped;
-    }
     const char *fraction = end;
     if (*fraction == '.' && number(fraction[1])) {
         ++fraction;

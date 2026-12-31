@@ -11,6 +11,13 @@ static void repetitions(Unit *u, int n) {
                 set_reading(&u[i], pinyin_id("de", 2) * 5 + 5);
         }
         if (u[i - 1].han != c) continue;
+        // In a numeral + doubled classifier, the second syllable keeps the
+        // contextual reading of the first, even if it has other dictionary senses.
+        if (i >= 2 && u[i - 2].han == U'一' && contains("行只排座层张条颗片朵本块串道把阵双件家扇辆", c)) {
+            u[i].id = u[i - 1].id;
+            u[i].tone = u[i - 1].tone;
+            continue;
+        }
         const char *kin = "爸妈哥姐弟妹爷奶叔伯婶姑舅娃星婆嫂姨宝";
         if (contains(kin, c)) {
             u[i].tone = 5;

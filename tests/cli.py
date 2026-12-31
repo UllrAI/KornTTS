@@ -110,7 +110,7 @@ class SpeechTests(unittest.TestCase):
             ("TTS", "T T S"),
             ("I have 23 books", "I have twenty three books"),
             ("It is 3.5 seconds", "It is three point five seconds"),
-            ("电量还有25%", "电量还有百分之二五"),
+            ("电量还有25%", "电量还有百分之二十五"),
         ]:
             with self.subTest(a=a):
                 self.assertEqual(self.run_tts(a), self.run_tts(b))

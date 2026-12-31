@@ -7,6 +7,8 @@ static const char *skip_space(const char *s) {
 static int chinese_context(const Text *a, const char *after, int fallback) {
     const Unit *prev = a->n ? &a->data[a->n - 1] : NULL;
     after = skip_space(after);
+    // A comma may introduce a quote. Let the next clause choose its own language.
+    if (prev && prev->pause >= 165 && alpha(*after)) return 0;
     if (prev && !prev->english && prev->pause < 300) return 1;
     if ((unsigned char)*after >= 128) {
         const char *p = after;

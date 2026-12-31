@@ -1,42 +1,36 @@
 // Unicode 17.0.0 kMandarin and pronunciation overrides. See LICENSES/Unicode.txt.
-static const char syllables[][7] = {
-"a","ai","an","ang","ao","ba","bai","ban","bang","bao","bei","ben",
-"beng","bi","bian","biang","biao","bie","bin","bing","bo","bong","bu","ca",
-"cai","can","cang","cao","ce","cei","cen","ceng","cha","chai","chan","chang",
-"chao","che","chen","cheng","chi","chong","chou","chu","chua","chuai","chuan","chuang",
-"chui","chun","chuo","ci","cong","cou","cu","cuan","cui","cun","cuo","da",
-"dai","dan","dang","dao","de","dei","den","deng","di","dia","dian","diao",
-"die","din","ding","diu","dong","dou","du","duan","dui","dun","duo","e",
-"ei","en","eng","er","fa","fan","fang","fei","fen","feng","fiao","fo",
-"fou","fu","ga","gai","gan","gang","gao","ge","gei","gen","geng","gong",
-"gou","gu","gua","guai","guan","guang","gui","gun","guo","ha","hai","han",
-"hang","hao","he","hei","hen","heng","hm","hng","hong","hou","hu","hua",
-"huai","huan","huang","hui","hun","huo","ji","jia","jian","jiang","jiao","jie",
-"jin","jing","jiong","jiu","ju","juan","jue","jun","ka","kai","kan","kang",
-"kao","ke","kei","ken","keng","kong","kou","ku","kua","kuai","kuan","kuang",
-"kui","kun","kuo","la","lai","lan","lang","lao","le","lei","len","leng",
-"li","lia","lian","liang","liao","lie","lin","ling","liu","lo","long","lou",
-"lu","luan","lun","luo","lv","lvan","lve","m","ma","mai","man","mang",
-"mao","me","mei","men","meng","mi","mian","miao","mie","min","ming","miu",
-"mo","mou","mu","n","na","nai","nan","nang","nao","ne","nei","nen",
-"neng","ng","ni","nia","nian","niang","niao","nie","nin","ning","niu","nong",
-"nou","nu","nuan","nun","nuo","nv","nve","o","ou","pa","pai","pan",
-"pang","pao","pei","pen","peng","pi","pian","piao","pie","pin","ping","po",
-"pou","pu","qi","qia","qian","qiang","qiao","qie","qin","qing","qiong","qiu",
-"qu","quan","que","qun","ran","rang","rao","re","ren","reng","ri","rong",
-"rou","ru","rua","ruan","rui","run","ruo","sa","sai","san","sang","sao",
-"se","sen","seng","sha","shai","shan","shang","shao","she","shei","shen","sheng",
-"shi","shou","shu","shua","shuai","shuan","shuang","shui","shun","shuo","si","song",
-"sou","su","suan","sui","sun","suo","ta","tai","tan","tang","tao","te",
-"tei","teng","ti","tian","tiao","tie","ting","tong","tou","tu","tuan","tui",
-"tun","tuo","wa","wai","wan","wang","wei","wen","weng","wo","wong","wu",
-"xi","xia","xian","xiang","xiao","xie","xin","xing","xiong","xiu","xu","xuan",
-"xue","xun","ya","yai","yan","yang","yao","ye","yi","yin","ying","yo",
-"yong","you","yu","yuan","yue","yun","za","zai","zan","zang","zao","ze",
-"zei","zen","zeng","zha","zhai","zhan","zhang","zhao","zhe","zhei","zhen","zheng",
-"zhi","zhong","zhou","zhu","zhua","zhuai","zhuan","zhuang","zhui","zhun","zhuo","zi",
-"zong","zou","zu","zuan","zui","zun","zuo",
-};
+static const char syllables[] =
+    "a\0ai\0an\0ang\0ao\0ba\0bai\0ban\0bang\0bao\0bei\0ben\0beng\0bi\0"
+    "bian\0biang\0biao\0bie\0bin\0bing\0bo\0bong\0bu\0ca\0cai\0can\0cang\0cao\0"
+    "ce\0cei\0cen\0ceng\0cha\0chai\0chan\0chang\0chao\0che\0chen\0cheng\0chi\0chong\0"
+    "chou\0chu\0chua\0chuai\0chuan\0chuang\0chui\0chun\0chuo\0ci\0cong\0cou\0cu\0cuan\0"
+    "cui\0cun\0cuo\0da\0dai\0dan\0dang\0dao\0de\0dei\0den\0deng\0di\0dia\0"
+    "dian\0diao\0die\0din\0ding\0diu\0dong\0dou\0du\0duan\0dui\0dun\0duo\0e\0"
+    "ei\0en\0eng\0er\0fa\0fan\0fang\0fei\0fen\0feng\0fiao\0fo\0fou\0fu\0"
+    "ga\0gai\0gan\0gang\0gao\0ge\0gei\0gen\0geng\0gong\0gou\0gu\0gua\0guai\0"
+    "guan\0guang\0gui\0gun\0guo\0ha\0hai\0han\0hang\0hao\0he\0hei\0hen\0heng\0"
+    "hm\0hng\0hong\0hou\0hu\0hua\0huai\0huan\0huang\0hui\0hun\0huo\0ji\0jia\0"
+    "jian\0jiang\0jiao\0jie\0jin\0jing\0jiong\0jiu\0ju\0juan\0jue\0jun\0ka\0kai\0"
+    "kan\0kang\0kao\0ke\0kei\0ken\0keng\0kong\0kou\0ku\0kua\0kuai\0kuan\0kuang\0"
+    "kui\0kun\0kuo\0la\0lai\0lan\0lang\0lao\0le\0lei\0len\0leng\0li\0lia\0"
+    "lian\0liang\0liao\0lie\0lin\0ling\0liu\0lo\0long\0lou\0lu\0luan\0lun\0luo\0"
+    "lv\0lvan\0lve\0m\0ma\0mai\0man\0mang\0mao\0me\0mei\0men\0meng\0mi\0"
+    "mian\0miao\0mie\0min\0ming\0miu\0mo\0mou\0mu\0n\0na\0nai\0nan\0nang\0"
+    "nao\0ne\0nei\0nen\0neng\0ng\0ni\0nia\0nian\0niang\0niao\0nie\0nin\0ning\0"
+    "niu\0nong\0nou\0nu\0nuan\0nun\0nuo\0nv\0nve\0o\0ou\0pa\0pai\0pan\0"
+    "pang\0pao\0pei\0pen\0peng\0pi\0pian\0piao\0pie\0pin\0ping\0po\0pou\0pu\0"
+    "qi\0qia\0qian\0qiang\0qiao\0qie\0qin\0qing\0qiong\0qiu\0qu\0quan\0que\0qun\0"
+    "ran\0rang\0rao\0re\0ren\0reng\0ri\0rong\0rou\0ru\0rua\0ruan\0rui\0run\0"
+    "ruo\0sa\0sai\0san\0sang\0sao\0se\0sen\0seng\0sha\0shai\0shan\0shang\0shao\0"
+    "she\0shei\0shen\0sheng\0shi\0shou\0shu\0shua\0shuai\0shuan\0shuang\0shui\0shun\0shuo\0"
+    "si\0song\0sou\0su\0suan\0sui\0sun\0suo\0ta\0tai\0tan\0tang\0tao\0te\0"
+    "tei\0teng\0ti\0tian\0tiao\0tie\0ting\0tong\0tou\0tu\0tuan\0tui\0tun\0tuo\0"
+    "wa\0wai\0wan\0wang\0wei\0wen\0weng\0wo\0wong\0wu\0xi\0xia\0xian\0xiang\0"
+    "xiao\0xie\0xin\0xing\0xiong\0xiu\0xu\0xuan\0xue\0xun\0ya\0yai\0yan\0yang\0"
+    "yao\0ye\0yi\0yin\0ying\0yo\0yong\0you\0yu\0yuan\0yue\0yun\0za\0zai\0"
+    "zan\0zang\0zao\0ze\0zei\0zen\0zeng\0zha\0zhai\0zhan\0zhang\0zhao\0zhe\0zhei\0"
+    "zhen\0zheng\0zhi\0zhong\0zhou\0zhu\0zhua\0zhuai\0zhuan\0zhuang\0zhui\0zhun\0zhuo\0zi\0"
+    "zong\0zou\0zu\0zuan\0zui\0zun\0zuo\0";
 static const uint16_t pairs[][4] = {
 {19968,21482,0,2041},
 {19968,34892,0,602},
@@ -323,24 +317,4 @@ static const uint16_t pairs[][4] = {
 {38899,20048,0,1944},
 {39292,24178,0,501},
 {39318,37117,0,391},
-};
-static const uint8_t attack[] = {
-0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
 };

@@ -6,7 +6,7 @@
 typedef struct {
     uint16_t id, pause;
     uint32_t han;
-    uint8_t tone, question, english, stress, word, attack, stop, weak;
+    uint8_t tone, question, english, stress, word;
     uint8_t exclamation, repeat;
 } Unit;
 

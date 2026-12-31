@@ -387,6 +387,7 @@ int synthesize_phrase(const float *w, int preset, int mixed, TtsOptions opt, con
         project(w, s->phones, tokens, x, tmp, count);
         if (transfer) bridge(w, s, tokens, steps, a, frames, x, tmp);
         decode(w, x, frames, count, opt, preset, u->english, transfer, s->phones);
+        if (transfer && !opt.flat) link_pitch(s->phones, tokens, frames);
         if (u->english || transfer) releases(s->phones, tokens, frames, transfer);
         if (transfer || !u->english) sustain(frames, count, opt.flat);
         pauses(s->phones, tokens, frames, count);

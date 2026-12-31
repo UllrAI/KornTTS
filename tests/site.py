@@ -13,8 +13,14 @@ assert {loc.text for loc in sitemap.findall(".//{*}loc")} == urls
 assert base + "sitemap.xml" in (site / "robots.txt").read_text()
 assert struct.unpack(">II", (site / "social.png").read_bytes()[16:24]) == (1200, 630)
 size = (site / "korntts.wasm").stat().st_size
+examples = json.loads(Path("web/examples.json").read_text())
 for language, path in [("en", ""), ("zh-Hans", "zh/")]:
     html = (site / path / "index.html").read_text()
+    assert f'>{examples[language[:2]][0]}</textarea>' in html
+    active = re.findall(r'data-example="(\w+)" aria-pressed="true"', html)
+    assert active == [language[:2]]
+    assert 'id="shuffle"' in html and 'mailto:korntts@ullrai.com' in html
+    assert re.findall('name="voice" type="radio" value="(\\w+)" checked', html) == ["child"]
     assert html.count("<h1>") == 1 and f"{size:,}" in html and f"{size/1000:.1f} KB" in html
     assert f'<html lang="{language}">' in html
     assert f'rel="canonical" href="{base + path}"' in html

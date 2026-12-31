@@ -61,9 +61,27 @@ static void test_switches(void) {
     _Static_assert(sizeof anchor == 41, "English inventory");
 }
 
+static void test_pitch_links(void) {
+    Phone p[] = {{.id = 0}, {.id = 30, .length = 7}, {.id = 0, .length = 1},
+                 {.id = EN_OFFSET + 4, .length = 20}, {.id = 5}, {.id = 0}};
+    Spectrum frames[56] = {0};
+    for (int i = 0; i < 56; ++i) {
+        frames[i].voiced = 1;
+        frames[i].hz = i < 16 ? 220 : 290;
+    }
+    p[2].id = 4; // A written comma is intentional.
+    link_pitch(p, 6, frames);
+    assert(frames[16].hz == 290);
+    p[2].id = 0;
+    link_pitch(p, 6, frames);
+    assert(frames[13].hz == 220 && frames[55].hz == 290);
+    assert(frames[16].hz < 290 && frames[16].hz >= 290 * .92f);
+}
+
 int main(int argc, char **argv) {
     test_books();
     test_switches();
+    test_pitch_links();
     for (int i = 1; i < argc; ++i) {
         Unit *u = NULL;
         int n;
