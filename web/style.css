@@ -9,7 +9,13 @@
   -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box; }
-body { max-width: 1160px; padding: 0 48px; margin: auto; }
+body {
+  --gutter: 48px;
+  max-width: 1160px;
+  margin: auto;
+  padding: env(safe-area-inset-top, 0px) calc(var(--gutter) + env(safe-area-inset-right, 0px))
+           env(safe-area-inset-bottom, 0px) calc(var(--gutter) + env(safe-area-inset-left, 0px));
+}
 a { color: inherit; text-underline-offset: 3px; }
 a:hover { color: #555; }
 button, textarea, input { font: inherit; color: inherit; margin: 0; }
@@ -110,7 +116,7 @@ small { display: block; margin-top: 14px; color: var(--quiet); line-height: 1.5;
 footer { font-size: 14px; gap: 22px; padding: 30px 0; border-top: 1px solid var(--line); }
 footer span { margin-right: auto; }
 @media (max-width: 940px) {
-  body { padding: 0 28px; }
+  body { --gutter: 28px; }
   .studio { grid-template-columns: 3fr 2fr; }
   .editor, .settings { padding: 22px; }
   #signal { width: 40%; }
@@ -118,7 +124,7 @@ footer span { margin-right: auto; }
   .info { grid-template-columns: 30fr 64fr; }
 }
 @media (max-width: 720px) {
-  body { padding: 0 20px; }
+  body { --gutter: 20px; }
   header { height: 68px; }
   .brand { font-size: 21px; }
   .brand img { width: 28px; height: 28px; }
@@ -135,7 +141,17 @@ footer span { margin-right: auto; }
   .editor { border-right: 0; border-bottom: 1px solid var(--line); }
   .examples { gap: 6px; font-size: 13px; }
   .examples button { font-size: 12px; padding: 7px 10px; }
-  textarea { font-size: 19px; flex-basis: 94px; margin: 16px 0 9px; }
+  /* Let the browser size three full lines, including its native text metrics. */
+  textarea {
+    flex: none;
+    appearance: none;
+    border-radius: 0;
+    font-size: 19px;
+    letter-spacing: normal;
+    padding-inline: 2px;
+    margin: 16px 0 12px;
+    scroll-margin-block: 16px;
+  }
   .settings { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 18px 15px; }
   fieldset { grid-column: 1/-1; width: 100%; }
   legend { float: left; margin: 12px 0; }
@@ -158,14 +174,18 @@ footer span { margin-right: auto; }
   footer { gap: 14px; font-size: 13px; flex-wrap: wrap; }
 }
 @media (max-width: 400px) {
-  body { padding: 0 14px; }
+  body { --gutter: 16px; }
   #download span { display: none; }
-  .editor, .settings, .transport { padding: 15px; }
+  .editor, .settings, .transport { padding: 16px; }
   #signal { width: 30%; }
   .examples { gap: 4px; }
   .examples button { padding-inline: 8px; }
   #shuffle { padding-inline: 2px; gap: 3px; }
   .footnote { font-size: 11px; }
+}
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  textarea:focus { flex: none; font-size: 18px; line-height: 1.5; height: 3em; }
+  .below { margin-top: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

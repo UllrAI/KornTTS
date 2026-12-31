@@ -13,6 +13,7 @@ if (location.hostname === 'korntts.ullrai.com') {
 
 const zh = document.documentElement.lang.startsWith('zh');
 const t = (en, cn) => zh ? cn : en;
+const audio = $('#speech');
 const text = $('#text'), play = $('#play'), seek = $('#seek'), download = $('#download');
 const speed = $('#speed'), pitch = $('#pitch'), notice = $('#notice');
 const examples = JSON.parse($('#examples').textContent);
@@ -22,21 +23,23 @@ const errors = {
   load: t('Could not load the engine. Reload the page to retry.', '引擎加载失败，请刷新重试。'),
   length: t('The audio would exceed five minutes. Try a shorter passage.', '音频超过五分钟，请缩短文字。'),
   text: t('Enter some Mandarin or English text.', '请输入普通话或英文文本。'),
+  blocked: t('Playback was blocked. Tap Play to try again.', '浏览器阻止了播放，请再点一次播放。'),
   sound: t('Playback unavailable. You can still save the WAV.', '无法播放，仍可下载 WAV 文件。')
 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const worker = new Worker('/worker.mjs', { type: 'module' });
-let ready = false, busy = false, revision = 0, timer, autoPlay = false;
-let context, source, buffer, start = 0, offset = 0, duration = 0, waveform, rate;
+let ready = false, busy = false, revision = 0, timer, rendering = false;
+let duration = 0, waveform, rate;
 let frame, lastPaint = 0;
 
 function label() {
-  const playing = Boolean(source);
+  const playing = !audio.paused && !audio.ended;
+  const resumable = !audio.ended && audio.currentTime > 0 && audio.currentTime < duration;
   $('#symbol').setAttribute('d', playing ? 'M4 3h4v14H4zM12 3h4v14h-4z' : 'M4 2L18 10 4 18Z');
   $('#play span').textContent = !ready ? t('Loading', '加载中') :
-    autoPlay ? t('Rendering', '生成中') : playing ? t('Pause', '暂停') :
-    offset > 0 && offset < duration ? t('Resume', '继续') : t('Play', '播放');
-  play.disabled = !ready || !text.value.trim() || autoPlay;
+    rendering ? t('Rendering', '生成中') : playing ? t('Pause', '暂停') :
+    resumable ? t('Resume', '继续') : t('Play', '播放');
+  play.disabled = !ready || !duration;
 }
 
 function surface(canvas) {
@@ -84,7 +87,7 @@ function stamp(sec) {
 
 function draw() {
   const { c, w, h } = surface($('#wave'));
-  const cursor = source ? Math.min(duration, context.currentTime-start) : offset;
+  const cursor = audio.ended ? duration : Math.min(duration, audio.currentTime);
   seek.value = duration ? cursor/duration : 0;
   seek.setAttribute('aria-valuetext', stamp(cursor));
   $('time').textContent = stamp(cursor) + ' / ' + stamp(duration);
@@ -100,11 +103,11 @@ function draw() {
     c.fillStyle = i < bars*seek.value ? '#000' : '#bcbcbc';
     c.fillRect(i*4, (h-height)/2, 2.5, height);
   }
-  if (!source || !reduced.matches) signal(source ? cursor : -1);
+  if (audio.paused || !reduced.matches) signal(audio.paused ? -1 : cursor);
 }
 
 function tick(now) {
-  if (!source) return;
+  if (audio.paused) return;
   if (now-lastPaint > 40) {
     draw();
     lastPaint = now;
@@ -112,21 +115,23 @@ function tick(now) {
   frame = requestAnimationFrame(tick);
 }
 
-function pause(position) {
-  if (source) {
-    offset = context.currentTime-start;
-    source.onended = null;
-    source.stop();
-    source.disconnect();
-    source = null;
-    cancelAnimationFrame(frame);
-  }
-  offset = Math.min(duration, position ?? offset);
+audio.onplaying = () => {
+  if (audio.paused) return;
+  label();
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(tick);
+};
+audio.onpause = audio.onended = () => {
+  if (!audio.paused) return;
+  cancelAnimationFrame(frame);
   label();
   draw();
-}
+};
+audio.onerror = () => {
+  if (audio.error && duration) notice.textContent = errors.sound;
+};
 
-// Board captures are fetched only on request. Keep the editor and its buffer intact.
+// Board captures are fetched only on request. Keep the editor's playback position.
 let preview;
 function stopPreview() {
   if (!preview) return;
@@ -141,53 +146,41 @@ for (const link of document.querySelectorAll('.sample')) {
     event.preventDefault();
     if (preview?.link === link) return stopPreview();
     stopPreview();
-    autoPlay = false;
-    pause();
-    const audio = new Audio(link.href);
-    preview = { link, audio };
+    audio.pause();
+    const sample = new Audio(link.href);
+    preview = { link, audio: sample };
     link.classList.add('playing');
     link.setAttribute('aria-current', 'true');
-    audio.onended = () => { if (preview?.audio === audio) stopPreview(); };
-    audio.play().catch(() => {
-      if (preview?.audio !== audio) return;
+    sample.onended = () => { if (preview?.audio === sample) stopPreview(); };
+    sample.play().catch(() => {
+      if (preview?.audio !== sample) return;
       stopPreview();
       location.assign(link.href);
     });
   };
 }
 
-function begin(seeking = false) {
-  stopPreview();
-  if (offset >= duration) offset = 0;
-  source = context.createBufferSource();
-  source.buffer = buffer;
-  source.connect(context.destination);
-  source.onended = () => pause(duration);
-  start = context.currentTime - offset;
-  source.start(0, offset);
-  if (!seeking) window.umami?.track('audio_play');
-  label();
-  frame = requestAnimationFrame(tick);
-}
-
-function toggle() {
+// Play the same WAV we offer for download as media, directly in the tap handler. On iOS
+// a Web Audio context can advance silently while the ringer is off.
+async function toggle() {
   if (play.disabled) return;
-  if (source) return pause();
+  if (!audio.paused) return audio.pause();
+  stopPreview();
+  notice.textContent = '';
+  const id = revision;
   try {
-    context ??= new AudioContext();
-    context.resume().catch(() => { pause(0); notice.textContent = errors.sound; });
-    if (buffer) begin();
-    else {
-      autoPlay = true;
-      label();
-      clearTimeout(timer);
-      render();
-    }
-  } catch { notice.textContent = errors.sound; }
+    if (audio.ended || audio.currentTime >= duration) audio.currentTime = 0;
+    await audio.play();
+  } catch (error) {
+    if (id !== revision || error.name === 'AbortError') return;
+    notice.textContent = error.name === 'NotAllowedError' ? errors.blocked : errors.sound;
+    return;
+  }
+  if (id === revision) window.umami?.track('audio_play');
 }
 
 function render() {
-  if (!ready || busy || !text.value.trim() || waveform) return;
+  if (!ready || busy || !rendering) return;
   const options = { voice: $('input[name=voice]:checked').value, speed: +speed.value, pitch: +pitch.value };
   busy = true;
   worker.postMessage({ id: revision, text: text.value, options });
@@ -197,13 +190,19 @@ function update() {
   revision++;
   clearTimeout(timer);
   notice.textContent = '';
-  autoPlay = false;
-  waveform = buffer = undefined;
+  rendering = Boolean(text.value.trim());
+  waveform = undefined;
   duration = 0;
-  pause(0);
   seek.disabled = true;
-  if (download.href) URL.revokeObjectURL(download.href);
-  download.removeAttribute('href');
+  if (download.href) {
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    URL.revokeObjectURL(download.href);
+    download.removeAttribute('href');
+  }
+  label();
+  draw();
   download.setAttribute('aria-disabled', 'true');
   $('#speedLabel').value = Number(speed.value).toFixed(2) + '×';
   $('#pitchLabel').value = pitch.value + ' Hz';
@@ -230,10 +229,9 @@ worker.onmessage = ({ data }) => {
   }
   busy = false;
   if (revision !== data.id) return render();
-  const requested = autoPlay;
-  autoPlay = false;
-  label();
+  rendering = false;
   if (data.error) {
+    label();
     notice.textContent = errors[data.error] || errors.text;
     return;
   }
@@ -251,14 +249,10 @@ worker.onmessage = ({ data }) => {
     max = Math.max(max, amplitude);
   }
   for (let i = 0; i < waveform.length; i++) waveform[i] = Math.sqrt(waveform[i]/max);
+  audio.src = download.href;
+  seek.disabled = false;
+  label();
   draw();
-  try {
-    buffer = new AudioBuffer({length: pcm.length, sampleRate: rate, numberOfChannels: 1});
-    const channel = buffer.getChannelData(0);
-    for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i]/32768;
-    seek.disabled = false;
-    if (requested) begin();
-  } catch { notice.textContent = errors.sound; }
 };
 
 play.onclick = toggle;
@@ -272,9 +266,9 @@ document.addEventListener('keydown', e => {
   }
 });
 seek.oninput = () => {
-  const playing = Boolean(source);
-  pause(seek.value*duration);
-  if (playing && offset < duration) begin(true);
+  audio.currentTime = seek.value * duration;
+  label();
+  draw();
 };
 for (const button of document.querySelectorAll('[data-example]'))
   button.onclick = () => {
@@ -294,6 +288,18 @@ $('#clear').onclick = () => { text.value = ''; update(); text.focus(); };
 for (const control of document.querySelectorAll('textarea, .settings input'))
   control.addEventListener('input', update);
 window.addEventListener('resize', draw);
+
+// Safari can leave the caret under the keyboard after rotating the phone.
+window.visualViewport?.addEventListener('resize', () => {
+  if (document.activeElement !== text) return;
+  requestAnimationFrame(() => {
+    const view = window.visualViewport;
+    if (document.activeElement !== text || view.scale !== 1 || view.height < text.offsetHeight) return;
+    const box = text.getBoundingClientRect();
+    if (box.top < 8 || box.bottom > view.height - 8)
+      window.scrollBy(0, box.top - (view.height - box.height) / 2);
+  });
+});
 
 const languages = $('.languages');
 document.addEventListener('click', event => {

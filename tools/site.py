@@ -11,6 +11,7 @@ ROOT = "https://korntts.ullrai.com/"
 REPO = "https://github.com/UllrAI/KornTTS"
 WIKI = "https://oldnorsedictionary.com/home/word/korn"
 TINY = "https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm"
+MILI = "https://github.com/kevinzhow/mili-tts/releases/tag/v0.3.1"
 KOKORO = ("https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/"
           "blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx")
 CATALOG = "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md"
@@ -21,7 +22,8 @@ if not (0 < size < 300000):
     raise SystemExit("Check the published size claim before releasing this build")
 kb = f"{size / 1000:.1f}"
 examples = json.loads(Path("web/examples.json").read_text())
-common = dict(root=ROOT, repo=REPO, anytts=TINY, kokoro=KOKORO, catalog=CATALOG, size=f"{size:,}",
+common = dict(root=ROOT, repo=REPO, anytts=TINY, mili=MILI, kokoro=KOKORO, catalog=CATALOG, size=f"{size:,}",
+              appVersion=hashlib.sha256(Path("web/app.mjs").read_bytes()).hexdigest()[:12],
               cssVersion=hashlib.sha256(Path("web/style.css").read_bytes()).hexdigest()[:12],
               examples=json.dumps(examples, ensure_ascii=False).replace("<", "\\u003c"))
 en = dict(
@@ -37,10 +39,10 @@ en = dict(
     local="Your text stays on this device.", research="Non-commercial research only",
     sizeHeading="What fits in 300 KB?",
     sizeText=f"The C engine, pronunciation tables and acoustic model fit in one {size:,}-byte WebAssembly file. All three presets share it. No extra voice packs to download.",
-    get="Download KornTTS", project="Project", languages="Languages", presets="Voices", bytes="Bytes", model="ONNX",
+    get="Download KornTTS", project="Project", languages="Language", presets="Voices", bytes="Bytes", model="ONNX",
     bilingual="Mandarin + English", ours="3 · Female, male, child", mandarin="Mandarin", single="1 · Female",
-    multi="8 languages", catalogCount="54 separate",
-    scope="Uncompressed file sizes. 1 KB = 1,000 bytes. Web UI, JS loader and runtime memory are separate. Kokoro lists the quantized model alone. File size does not measure speech quality.",
+    miliVoices="3 · 2 female, 1 male", multi="8 languages", catalogCount="54 separate",
+    scope="Uncompressed bytes, excluding the UI, JS and working memory. WASM files include the listed voices. For mili-tts we count the shared model and three voice adapters. Kokoro lists the model alone. Both model totals exclude the runtime and text frontend. Size does not measure speech quality.",
     roadmap="Roadmap", experimental="Experimental", nextStep="Next steps",
     boardGuide=REPO + "/tree/main/examples/esp32", reproduce="ESP32 test guide",
     boardDetail="We tested Mandarin, English and mixed speech on an ESP32-C3 without PSRAM. All three voices work offline. One 1.09-second mixed-language sample took about four minutes to generate. We’ve built the firmware for ESP32-S3 and have yet to test it on hardware.",
@@ -73,8 +75,8 @@ zh = dict(
     sizeText=f"一个 {size:,} 字节的 WebAssembly 文件，装下了 C 语言合成引擎、发音词表和声学模型。三种音色共用这一个文件，无需另下语音包。",
     get="下载 KornTTS", project="项目", languages="语言", presets="音色", bytes="字节", model="ONNX",
     bilingual="中英混读", ours="3 种 · 女、男、童", mandarin="普通话", single="1 种 · 女",
-    multi="8 种语言", catalogCount="54 种另载",
-    scope="按未压缩的单个文件比较，1 KB = 1,000 字节。网页、JS 加载器和运行内存另计。Kokoro 只列量化模型文件。体积对比不代表音质排名。",
+    miliVoices="3 种 · 2 女、1 男", multi="8 种语言", catalogCount="54 种另载",
+    scope="按未压缩大小计算，不含网页、JS 和运行内存。WASM 均含所列音色。mili-tts 计入共享模型和三份音色参数，Kokoro 只计模型，两者均未计入运行时和文本前端。文件大小不代表音质。",
     boardSpec="160 MHz · 4 MB 闪存 · 应用固件含模型和词表，共 792,224 字节",
     roadmap="路线图", experimental="实验阶段", nextStep="下一步",
     boardGuide=REPO + "/blob/main/examples/esp32/README.zh-CN.md", reproduce="ESP32 实验指南",

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Play the generated WAV through the browser’s native audio player to avoid silent Web Audio playback on iOS. Keep the editor clear of screen cutouts and the on-screen keyboard.
+- Compare the bilingual mili-tts v0.3.1 model with all three voice adapters in the demo and both READMEs.
 - Run the same 24 kHz engine on an ESP32-C3 without PSRAM. The PlatformIO example accepts text over USB and returns PCM with a sample count and CRC32. Measured synthesis is slower than real time.
 - Add real board captures, timings and build instructions in English and Chinese. ESP32-S3 is a compile-only target.
 - Include a byte-for-byte host regression test for the streaming path. The shared code now builds to a 290,487-byte WebAssembly module.

@@ -2,7 +2,7 @@
 <html lang="$lang">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>$title</title>
   <meta name="description" content="$description">
   <link rel="canonical" href="$url">
@@ -29,7 +29,7 @@
   <script type="application/ld+json">$schema</script>
   <script type="application/json" id="examples">$examples</script>
   <link rel="stylesheet" href="/style.css?v=$cssVersion">
-  <script type="module" src="/app.mjs"></script>
+  <script type="module" src="/app.mjs?v=$appVersion"></script>
 </head>
 <body>
 <header>
@@ -66,7 +66,7 @@
           $shuffle
         </button>
       </div>
-      <textarea id="text" autocomplete="off" maxlength="500" spellcheck="false" aria-label="$enter" placeholder="$enter">$initial</textarea>
+      <textarea id="text" rows="3" autocomplete="off" maxlength="500" spellcheck="false" aria-label="$enter" placeholder="$enter">$initial</textarea>
       <div class="below">
         <button id="clear" aria-label="$clear" title="$clear">
           <svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>$clear
@@ -89,6 +89,7 @@
       <input id="pitch" type="range" min="160" max="300" step="5" value="225">
     </div>
     <div class="transport">
+      <audio id="speech" preload="auto"></audio>
       <button id="play" disabled aria-keyshortcuts="Control+Enter Meta+Enter">
         <svg viewBox="0 0 20 20"><path id="symbol" fill="currentColor" stroke="none" d="M4 2L18 10 4 18Z"/></svg>
         <span>$load</span>
@@ -109,7 +110,7 @@
     <span><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>$local</span>
     <a href="#terms">$research</a>
   </div>
-  <section class="info">
+  <section class="info" id="comparison">
     <div>
       <h2>$sizeHeading</h2>
       <p>$sizeText</p>
@@ -122,6 +123,7 @@
           <tr><td><a href="/korntts.wasm" download>KornTTS</a><small>WASM</small></td><td>$bilingual</td><td>$ours</td><td>$size</td></tr>
           <tr><td><a href="$anytts">AnyTTS-zh Tiny</a><small>WASM</small></td><td>$mandarin</td><td>$single</td><td>332,964</td></tr>
           <tr><td><a href="$anytts">AnyTTS-zh S</a><small>WASM</small></td><td>$mandarin</td><td>$single</td><td>1,261,874</td></tr>
+          <tr><td><a href="$mili">mili-tts</a><small>GGUF Q8_0</small></td><td>$bilingual</td><td>$miliVoices</td><td>5,454,624</td></tr>
           <tr><td><a href="$kokoro">Kokoro-82M</a><small>$model</small></td><td>$multi</td><td><a href="$catalog">$catalogCount</a></td><td>92,361,116</td></tr>
         </tbody>
       </table>

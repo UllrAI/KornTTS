@@ -33,12 +33,17 @@ for language, path in [("en", ""), ("zh-Hans", "zh/")]:
     for preset, speech, elapsed, _ in captures:
         assert f'href="/esp32/{preset}.wav"' in html and speech in html
         assert f'{elapsed:.2f} s' in html
+    assert "/kevinzhow/mili-tts/releases/tag/v0.3.1" in html
+    assert f"{5_067_648 + 3 * 128_992:,}" in html
     active = re.findall(r'data-example="(\w+)" aria-pressed="true"', html)
     assert active == [language[:2]]
     assert 'id="shuffle"' in html and 'mailto:korntts@ullrai.com' in html
     assert re.findall('name="voice" type="radio" value="(\\w+)" checked', html) == ["child"]
-    css_version = hashlib.sha256((site / "style.css").read_bytes()).hexdigest()[:12]
-    assert f'href="/style.css?v={css_version}"' in html
+    assert "viewport-fit=cover" in html and '<textarea id="text" rows="3"' in html
+    assert '<audio id="speech"' in html
+    for asset in ("style.css", "app.mjs"):
+        version = hashlib.sha256((site / asset).read_bytes()).hexdigest()[:12]
+        assert f'"/{asset}?v={version}"' in html
     assert html.count("<h1>") == 1 and f"{size:,}" in html and f"{size/1000:.1f} KB" in html
     assert f'<html lang="{language}">' in html
     assert f'rel="canonical" href="{base + path}"' in html

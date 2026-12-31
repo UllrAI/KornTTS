@@ -72,9 +72,10 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory build/site
 | **KornTTS** | [WASM](web/korntts.wasm) | **290,487** | 普通话、英语，支持混读 | 3 种，女声、男声、童声 |
 | [AnyTTS-zh Tiny](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 332,964 | 普通话 | 1 种，女声 |
 | [AnyTTS-zh S](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 1,261,874 | 普通话 | 1 种，女声 |
+| [mili-tts v0.3.1](https://github.com/kevinzhow/mili-tts/releases/tag/v0.3.1) | GGUF Q8_0 | 5,454,624 | 普通话、英语，支持混读 | 3 种，2 种女声、1 种男声 |
 | [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx) | 量化 ONNX | 92,361,116 | 8 种，含普通话和英语 | [54 种，另行下载](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) |
 
-三份 WASM 文件均包含表列音色。Kokoro 只列模型文件，还需运行时和独立音色文件。美式和英式英语合计为一种语言。
+三份 WASM 文件均包含表列音色。mili-tts 的共享模型为 5,067,648 字节，每份音色参数为 128,992 字节。表中计入三种音色，只用一种时合计 5,196,640 字节。Kokoro 只列模型文件，音色另载。两者均未计入运行时和文本前端。美式和英式英语合计为一种语言。
 
 按 1 KB 等于 1,000 字节计算。运行 `wc -c build/korntts build/korntts.wasm` 可以复测。不同平台、编译器和链接器会带来差异。表中不计 JS、网页、宿主、运行内存及输出音频。原生和 WASM 两种格式无需同时下载。WASM 内存上限是 96 MiB。这里只比较文件大小，尚未进行真人自然度盲测。
 

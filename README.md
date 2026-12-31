@@ -72,9 +72,10 @@ The SDK installer verifies the WASI SDK 35 archive. Skip it if you already have 
 | **KornTTS** | [WASM](web/korntts.wasm) | **290,487** | Mandarin + English, mixed | 3 · Female, male, child |
 | [AnyTTS-zh Tiny](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 332,964 | Mandarin | 1 · Female |
 | [AnyTTS-zh S](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 1,261,874 | Mandarin | 1 · Female |
+| [mili-tts v0.3.1](https://github.com/kevinzhow/mili-tts/releases/tag/v0.3.1) | GGUF Q8_0 | 5,454,624 | Mandarin + English, mixed | 3 · 2 female, 1 male |
 | [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx) | Quantized ONNX | 92,361,116 | 8 including Mandarin and English | [54 separate voices](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) |
 
-The three WASM files include the listed presets. Kokoro lists the model alone and needs a runtime and separate voice files. US and UK English count as one language.
+The three WASM files include the listed presets. The mili-tts total covers a 5,067,648-byte shared model and three voice adapters of 128,992 bytes each. With one voice it takes 5,196,640 bytes. Kokoro lists the model alone and needs separate voice files. Both model totals exclude the runtime and text frontend. US and UK English count as one language.
 
 1 KB = 1,000 bytes. Run `wc -c build/korntts build/korntts.wasm` to measure your build. Platform, compiler and linker matter. File sizes exclude JS, web UI, the host, working memory and generated audio. The native and web files are alternatives. The WASM memory ceiling is 96 MiB. The comparison measures file size only. No human listening preference has been established.
 
