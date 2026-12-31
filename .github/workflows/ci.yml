@@ -1,0 +1,16 @@
+name: Build and test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  synthesis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: make test
+      - run: sh tools/wasi.sh "$RUNNER_TEMP/wasi-sdk"
+      - run: make test-wasm site WASI_SDK_PATH="$RUNNER_TEMP/wasi-sdk"
+      - run: cmp build/korntts.wasm web/korntts.wasm
+      - run: python3 tests/site.py

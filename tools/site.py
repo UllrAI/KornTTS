@@ -1,0 +1,114 @@
+"""Publish both locales from the very same WebAssembly build."""
+import json
+import shutil
+from pathlib import Path
+from string import Template
+
+ROOT = "https://korntts.ullrai.com/"
+REPO = "https://github.com/UllrAI/KornTTS"
+WIKI = "https://oldnorsedictionary.com/home/word/korn"
+TINY = "https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm"
+KOKORO = ("https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/"
+          "blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx")
+CATALOG = "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md"
+OUT = Path("build/site")
+WASM = Path("build/korntts.wasm")
+size = WASM.stat().st_size
+if not (0 < size < 300000):
+    raise SystemExit("Check the published size claim before releasing this build")
+kb = f"{size / 1000:.1f}"
+initial = "Good morning! 今天阳光很好，一起去公园走走吧。"
+common = dict(root=ROOT, repo=REPO, anytts=TINY, kokoro=KOKORO, catalog=CATALOG, size=f"{size:,}", initial=initial)
+en = dict(
+    lang="en", url=ROOT, locale="en_US", otherlocale="zh_CN", home="/",
+    language="English", choose="Language", currentEn='aria-current="page"', currentZh="",
+    title="KornTTS — Offline Mandarin & English text to speech under 300 KB",
+    description=f"Try KornTTS by UllrAI, a {kb} KB text-to-speech engine for Mandarin, English and mixed text. Choose a voice, listen in your browser and save a 24 kHz WAV.",
+    alt="KornTTS. Mandarin + English. 3 voices. Under 300 KB.",
+    headline=f"Text to speech<br>in {kb} KB.", tagline="<strong>Mandarin + English.</strong> Three voices. Fully offline.",
+    demo="Text to speech demo", example="Try", mixed="Mixed", enter="Type or paste Mandarin or English text…",
+    clear="Clear", voice="Voice", female="Female", male="Male", child="Child", speed="Speed", pitch="Pitch",
+    load="Loading", seek="Seek in audio", download="Download WAV", nojs="Enable JavaScript and WebAssembly to listen.",
+    local="Your text stays on this device.", research="Non-commercial research only",
+    sizeHeading="What fits in 300 KB?",
+    sizeText=f"The C engine, pronunciation tables and acoustic model fit in one {size:,}-byte WebAssembly file. All three presets share it. No extra voice packs to download.",
+    get="Download KornTTS", project="Project", languages="Languages", presets="Voices", bytes="Bytes", model="ONNX",
+    bilingual="Mandarin + English", ours="3 · Female, male, child", mandarin="Mandarin", single="1 · Female",
+    multi="8 languages", catalogCount="54 separate",
+    scope="Uncompressed file sizes. 1 KB = 1,000 bytes. Web UI, JS loader and runtime memory are separate. Kokoro lists the quantized model alone. File size does not measure speech quality.",
+    about="About KornTTS", why="Why the name Korn?",
+    name=f'Old Norse <a href="{WIKI}"><i>korn</i></a> means a grain or seed. UllrAI takes its name from the Norse god Ullr. A single grain with a waveform inside is our way of drawing a complete speech engine in very little space.',
+    how="How is the voice made?",
+    architecture="A compact neural network predicts timing, pitch and spectral detail. Two codebooks capture recurring patterns. A harmonic and noise synthesizer turns them into sound. The child preset is a transformation of the same voice. Names, accents and language switches can still sound uneven.",
+    offline="Can I use it offline?",
+    privacy=f'Once loaded, this page synthesizes speech locally in a Web Worker. For offline use after closing the page, download the <a href="{REPO}/releases/latest">standalone CLI</a>. The demo exports mono 24 kHz, 16-bit WAV files.',
+    license="Can I use this commercially?",
+    rights=f'Original code is available under <a href="/LICENSE.txt">Apache 2.0</a>. The <a href="/MODEL-LICENSE.txt">bundled parameters</a> are for non-commercial research only. No commercial clearance for the voice or generated audio is included. See <a href="/NOTICE.txt">data and model credits</a>.',
+    source="Source", issue="Report an issue", notices="Notices")
+zh = dict(
+    lang="zh-Hans", url=ROOT+"zh/", locale="zh_CN", otherlocale="en_US", home="/zh/",
+    language="简体中文", choose="选择语言", currentZh='aria-current="page"', currentEn="",
+    title="KornTTS 中文语音合成与中英混读｜不到 300 KB 的离线文字转语音引擎",
+    description=f"在线体验 UllrAI 的 KornTTS。仅 {kb} KB 的离线语音合成引擎，支持普通话、英语和中英混读。选择女声、男声或童声，调节语速和音高，在浏览器本地生成并下载 24 kHz WAV。",
+    alt="KornTTS，两种语言，三种音色，不到 300 KB。",
+    headline=f"中英文语音合成<br>只需 {kb} KB", tagline="<strong>中英混读，三种音色。</strong>女声、男声、童声，全在本地。",
+    demo="文字转语音体验", example="示例", mixed="中英混读", enter="输入或粘贴中文、英文，试试中英混读…", clear="清空",
+    voice="音色", female="女声", male="男声", child="童声", speed="语速", pitch="音高", load="加载中",
+    seek="播放进度", download="下载 WAV", nojs="请启用 JavaScript 和 WebAssembly 来试听。",
+    local="文字仅在本机处理", research="内置模型仅供非商业研究",
+    sizeHeading="不到 300 KB，装下了什么？",
+    sizeText=f"一个 {size:,} 字节的 WebAssembly 文件，装下了 C 语言合成引擎、发音词表和声学模型。三种音色共用这一个文件，无需另下语音包。",
+    get="下载 KornTTS", project="项目", languages="语言", presets="音色", bytes="字节", model="ONNX",
+    bilingual="中英混读", ours="3 种 · 女、男、童", mandarin="普通话", single="1 种 · 女",
+    multi="8 种语言", catalogCount="54 种另载",
+    scope="按未压缩的单个文件比较，1 KB = 1,000 字节。网页、JS 加载器和运行内存另计。Kokoro 只列量化模型文件。体积对比不代表音质排名。",
+    about="关于 KornTTS", why="为什么叫 Korn？",
+    name=f'古诺尔斯语 <a href="{WIKI}"><i>korn</i></a> 意为谷粒或种子。UllrAI 得名于北欧神话中的乌勒尔（Ullr）。我们在一粒谷物里画了一段声波，呼应把完整语音引擎装进极小空间的想法。',
+    how="声音是怎样生成的？",
+    architecture="小型神经网络预测时长、音高和频谱细节。两张码本存储反复出现的频谱特征，再由谐波与噪声合成器生成声音。童声来自同一声学模型的参数变换。多音字、专名和语言切换有时仍不自然。",
+    offline="可以完全离线使用吗？",
+    privacy=f'本页加载后，通过浏览器的 Web Worker 在本地合成语音，可以下载 24 kHz 单声道、16 位 WAV。需要在关闭网页后离线使用，请下载<a href="{REPO}/releases/latest">独立命令行程序</a>。',
+    license="能用在商业产品里吗？",
+    rights='原创代码采用 <a href="/LICENSE.txt">Apache 2.0</a> 许可。<a href="/MODEL-LICENSE.txt">内置参数</a>仅供非商业研究，没有提供音色或生成语音的商业授权。详见<a href="/NOTICE.txt">数据与模型来源</a>。',
+    source="源代码", issue="反馈问题", notices="许可声明")
+
+
+def schema(page):
+    org = {"@id": ROOT + "#org"}
+    site = {"@id": ROOT + "#site"}
+    app = {"@id": ROOT + "#app"}
+    graph = [
+        {**org, "@type": "Organization", "name": "UllrAI", "url": "https://ullrai.com/"},
+        {**site, "@type": "WebSite", "name": "KornTTS", "url": ROOT, "publisher": org},
+        {**app, "@type": "WebApplication", "name": "KornTTS", "url": ROOT, "publisher": org,
+         "applicationCategory": "MultimediaApplication", "operatingSystem": "Any",
+         "browserRequirements": "WebAssembly and Web Workers", "isAccessibleForFree": True,
+         "image": ROOT+"social.png", "sameAs": REPO, "inLanguage": ["en", "zh-Hans"],
+         "license": ROOT+"MODEL-LICENSE.txt", "description": page["description"]},
+        {"@type": "WebPage", "@id": page["url"]+"#page", "url": page["url"], "isPartOf": site,
+         "name": page["title"], "description": page["description"], "inLanguage": page["lang"],
+         "mainEntity": app},
+    ]
+    return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
+
+
+OUT.mkdir(parents=True, exist_ok=True)
+for path in [WASM, "wasm/korntts.mjs", "web/app.mjs", "web/worker.mjs", "web/style.css",
+             "assets/icon.svg", "assets/social.png", "assets/github.svg"]:
+    shutil.copyfile(path, OUT / Path(path).name)
+for name in ["LICENSE", "MODEL-LICENSE", "NOTICE"]:
+    shutil.copyfile(name, OUT / (name + ".txt"))
+with (OUT / "NOTICE.txt").open("a") as notice:
+    for path in sorted(Path("LICENSES").glob("*.txt")):
+        notice.write(f"\n\n--- {path} ---\n{path.read_text()}")
+template = Template(Path("web/index.html").read_text())
+for folder, page in [(OUT, en), (OUT / "zh", zh)]:
+    folder.mkdir(exist_ok=True)
+    (folder / "index.html").write_text(template.substitute(**page, **common, schema=schema(page)))
+(OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {ROOT}sitemap.xml\n")
+(OUT / "sitemap.xml").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>{ROOT}</loc></url>
+  <url><loc>{ROOT}zh/</loc></url>
+</urlset>
+""")

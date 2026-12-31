@@ -1,0 +1,96 @@
+// English phone IDs contain two low bits for stress and word onset.
+static float beat(int id, int last, int repeat, float length) {
+    if (id >= EN_OFFSET) {
+        int info = id - EN_OFFSET;
+        if (info & 2) return 1.085f * length;
+        if (info / 4 <= 16) return .968f * length;
+        return length * ((info & 1) ? 1.045f : .99f);
+    }
+    if (id >= 30 && (id - 30) % 5 == 4 && !repeat && !last)
+        return .93f * length;
+    return length;
+}
+
+// Limit long closures and vowel holds without flattening English stress.
+static float mixed_length(int code, float length) {
+    int id = (code - EN_OFFSET) / 4;
+    int stop = id == EN_P || id == EN_K || id == EN_T;
+    float limit = id <= 16 ? 10.2f : stop ? 5.f : 6.8f;
+    length -= .5f * fmaxf(0, length - limit);
+    return fmaxf(id <= 16 ? 4.5f : 3.1f, length);
+}
+
+// Carry the pitch register across the language boundary, keeping the vowel accent.
+static void mixed_stress(const Phone *p, int tokens, Spectrum *f) {
+    for (int k = 0, i = 0; k < tokens; ++k) {
+        int id = p[k].id - EN_OFFSET;
+        int size = 2 * p[k].length;
+        for (int j = 0; j < size; ++j, ++i) {
+            if (id < 0) continue;
+            float t = (j + .5f) / size;
+            float accent = id & 2 ? .074f * (1 - 5 * (t - .3f) * (t - .3f)) : 0;
+            float q = f[i].hz;
+            f[i].hz += .22f * (q - .16f) + accent - .68f * fmaxf(0, q - .44f);
+        }
+    }
+}
+
+// Distribute stress over the neighbouring sounds instead of stepping pitch at a boundary.
+static void phrasing(const Phone *p, int count, Spectrum *f) {
+    int english = p[1].id >= EN_OFFSET;
+    int start = 2 * p[0].length, end = start;
+    for (int j = 1; j < count - 2; ++j) {
+        if (p[j].id >= 9 && p[j].id < EN_OFFSET) english = 0;
+        end += 2 * p[j].length;
+    }
+    for (int i = start; i < end; ++i) {
+        float t = (i - start + .5f) / (end - start);
+        float lf = f[i].hz;
+        if (english) {
+            float final = fmaxf(0, 1 - (end - i) / 33.f);
+            float finish = p[count - 2].id == 8 ? .115f : -.075f;
+            lf += .16f * (lf - .25f) + .052f * (.5f - t) + finish * final;
+        } else {
+            lf += .043f * (.5f - t) - .34f * fmaxf(0, lf - .76f);
+        }
+        f[i].hz = lf;
+    }
+    if (!english) return;
+    for (int j = 1, at = start; j < count - 2; ++j) {
+        int n = 2 * p[j].length;
+        if (p[j].id >= EN_OFFSET && ((p[j].id - EN_OFFSET) & 2)) {
+            float center = at + .36f * n;
+            float radius = 7 + .6f * n;
+            for (int k = at - 8; k < at + n + 8; ++k) {
+                if (k < start || k >= end) continue;
+                float x = (k - center) / radius;
+                f[k].hz += .065f * fmaxf(0, 1 - x * x);
+            }
+        }
+        at += n;
+    }
+}
+
+// Smooth only stable voiced runs. Leave stops and rapid pitch changes intact.
+static void sustain(Spectrum *f, int count, int flat) {
+    Spectrum past = f[0];
+    for (int i = 0; i < count; ++i) {
+        Spectrum cur = f[i];
+        const Spectrum *next = i + 1 < count ? f + i + 1 : &cur;
+        float k = 0;
+        if (past.voiced && cur.voiced && next->voiced) {
+            float change = fabsf(next->hz - past.hz) / cur.hz;
+            k = .18f * fmaxf(0, 1 - 7 * change);
+        }
+        if (!flat) f[i].hz *= .965f;
+        for (int j = 0; j < 256; ++j) {
+            float difference = past.harmonic[j] + next->harmonic[j] - 2 * cur.harmonic[j];
+            f[i].harmonic[j] += k * clip(difference, -1, 1) - .17f * fminf(1, j / 48.f);
+        }
+        for (int j = 0; j < 64; ++j) {
+            float difference = past.phase[j] + next->phase[j] - 2 * cur.phase[j];
+            f[i].phase[j] += k * clip(difference, -1, 1);
+        }
+        past = cur;
+    }
+}

@@ -1,0 +1,37 @@
+KornTTS
+Copyright 2026 UllrAI
+
+Original inference, CLI, tests and web software: Apache License 2.0 (LICENSE).
+Fitted parameters: non-commercial research only (MODEL-LICENSE).
+Keep the applicable notices in LICENSES/ when sharing builds.
+
+Pronunciation tables
+  Unicode 17.0 Unihan kMandarin, https://www.unicode.org/Public/17.0.0/ucd/
+  CMU Pronouncing Dictionary, https://github.com/cmusphinx/cmudict
+  wordfreq 3.1.1 was used to prioritize vocabulary during preparation.
+  No frequency list is shipped.
+
+Model provenance
+  Mandarin training used CSMSC alignments and acoustic predictions from
+  Roger Luo's research model trained on BZNSYP. The non-commercial
+  research restriction applies to the fitted parameters.
+  English targets came from an earlier in-house acoustic model.
+  Earlier training used the Apache-licensed
+  AISHELL-3 subset (https://www.openslr.org/93/) and Carnegie Mellon
+  University's CMU ARCTIC SLT, CLB, RMS and BDL (http://festvox.org/cmu_arctic/).
+  No source recordings, third-party models, alignments or training frames ship.
+  Presets transform a shared voice and are not recordings of three speakers.
+
+Design references
+  Trinkle's experiments with small programs inspired the compression work.
+  https://trinkle23897.github.io/beating-neural-nets/
+  Voxlet Compact inspired the residual codebook design. No Voxlet code,
+  codebooks, bitstreams or audio are included.
+  https://github.com/SudoMaker/Voxlet/tree/0ba7d24bcfc863962451f08e60666feb99734a1f/compact
+
+WebAssembly
+  Built with WASI SDK 35, including wasi-libc and LLVM compiler runtime.
+  See LICENSES/wasi-*.txt for the accompanying notices.
+
+GitHub mark: Primer Octicons, https://github.com/primer/octicons
+See LICENSES/GitHub-Octicons.txt.

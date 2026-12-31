@@ -1,0 +1,17 @@
+KornTTS research parameters
+Copyright 2026 UllrAI
+
+The fitted parameters in model/ (weights, codebooks and offsets) are
+provided solely for non-commercial research, including evaluation and study.
+For those purposes, UllrAI permits use, reproduction, modification and
+redistribution of these parameters to the extent of its rights. Preserve this
+notice, NOTICE and applicable third-party notices with any copy or derivative.
+Identify modifications. No commercial license or rights to third-party
+materials, speaker identities or generated speech are granted here.
+
+Executables and WebAssembly modules embedding these parameters carry the
+same research-only condition on the parameters. The Apache License in
+LICENSE applies to the original software independently of these parameters.
+
+THE PARAMETERS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+USE AT YOUR OWN RISK.
