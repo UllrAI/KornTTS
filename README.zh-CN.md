@@ -4,7 +4,7 @@
 
 # KornTTS
 
-**中英混读，女声、男声、童声，全部装进 291,022 字节。** 一个 WebAssembly 文件就装下了合成引擎、发音词表和全部音色参数。Apple Silicon 上的独立程序是 282,936 字节。选用其中一个，断网也能合成。
+**中英混读，女声、男声、童声，全部装进 291,027 字节。** 一个 WebAssembly 文件就装下了合成引擎、发音词表和全部音色参数。Apple Silicon 上的独立程序是 282,936 字节。选用其中一个，断网也能合成。
 
 KornTTS 是 UllrAI 开发的离线文字转语音引擎。普通话和英文可以写在同一句里。女声、男声和童声共用一套量化声学模型，输出 24 kHz 单声道 PCM16 音频。无需调用系统语音、拼接真人录音或连接推理服务。
 
@@ -27,7 +27,7 @@ afplay dusk.wav
 
 每次换一个新的文件名，程序会拒绝覆盖已有文件。`--voice` 可选 `child`（默认）、`female` 或 `male`。`--speed` 调语速，范围 0.6 到 1.6。`--pitch` 调基准音高，范围 160 到 300 Hz，默认 225。`--flat` 用于检查平调。
 
-中英混读时建议整段一次传入，让引擎利用上下文保持音色一致。可以写 `yin2hang2` 等数字调拼音指定汉字读音。支持常见数字、英文单词、缩写和部分带单位的数量。多音字、专名和英文连读仍会出错，部分符号可能导致输入被拒绝。
+中英混读时建议整段一次传入，让引擎利用上下文保持音色一致。可以写 `yin2hang2` 等数字调拼音指定汉字读音。支持常见数字、英文单词、缩写和部分带单位的数量。遇到没有读音的字或符号时，会跳过它们，继续朗读下文。多音字、专名和英文连读仍可能出错。
 
 ## 浏览器和 Node.js
 
@@ -89,7 +89,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory build/site
 
 | 项目 | 文件 | 字节 | 语言 | 音色 |
 | --- | --- | ---: | --- | --- |
-| **KornTTS** | [WASM](web/korntts.wasm) | **291,022** | 普通话、英语，支持混读 | 3 种，女声、男声、童声 |
+| **KornTTS** | [WASM](web/korntts.wasm) | **291,027** | 普通话、英语，支持混读 | 3 种，女声、男声、童声 |
 | [AnyTTS-zh Tiny](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 332,964 | 普通话 | 1 种，女声 |
 | [AnyTTS-zh S](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 1,261,874 | 普通话 | 1 种，女声 |
 | [mili-tts v0.3.1](https://github.com/kevinzhow/mili-tts/releases/tag/v0.3.1) | GGUF Q8_0 | 5,454,624 | 普通话、英语，支持混读 | 3 种，2 种女声、1 种男声 |

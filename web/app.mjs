@@ -26,7 +26,7 @@ const errors = {
   memory: t('Not enough memory. Try a shorter passage.', '设备内存不足，请分篇生成。'),
   wavSize: t('This recording is too large for one WAV. Split it into shorter passages.', '录音超出单个 WAV 的容量，请分篇导出。'),
   stream: t('Live playback unavailable. Tap Play when the WAV is ready.', '暂时无法边生成边播放，生成完成后可点播放。'),
-  text: t('Check the text for unsupported characters or symbols.', '有内容无法朗读，请检查生僻字或特殊符号。'),
+  text: '', // No speakable units. Leave the controls idle as for empty input.
   blocked: t('Playback was blocked. Tap Play to try again.', '浏览器阻止了播放，请再点一次播放。'),
   sound: t('Playback unavailable. You can still save the WAV.', '无法播放，仍可下载 WAV 文件。')
 };
@@ -209,7 +209,7 @@ function render() {
   if (!ready || active || !rendering) return;
   const options = { voice: $('input[name=voice]:checked').value, speed: +speed.value, pitch: +pitch.value };
   active = true;
-  worker.postMessage({ id: revision, text: text.value, options });
+  worker.postMessage({ id: revision, text: text.value.replaceAll('\0', ' '), options });
 }
 
 function clearOutput() {
@@ -247,7 +247,7 @@ function fail(error = 'load') {
   if (error === 'load') ready = false;
   clearOutput();
   revision++;
-  notice.textContent = errors[error] || errors.text;
+  notice.textContent = errors[error] ?? t('Could not generate audio.', '语音生成失败。');
   changed();
 }
 

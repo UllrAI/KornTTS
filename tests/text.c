@@ -4,6 +4,10 @@
 #include <stdlib.h>
 
 static const char *const cases[][2] = {
+    {"👩‍💻早上好☀️，see✨you！", "早上好，see you！"},
+    {"银\uE000行，\U0010FFFF重★庆", "银行，重庆"},
+    {"开会。🌧️明天再聊！", "开会。明天再聊！"},
+    {"Hello. ni0", "Hello."},
     {"看看爷爷", "kan4kan5ye2ye5"},
     {"听听妹妹", "ting1ting5mei4mei5"},
     {"甜得很", "tian2de5hen3"},

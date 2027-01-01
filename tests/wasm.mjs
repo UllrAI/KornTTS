@@ -73,13 +73,17 @@ assert.ok(interrupted.next().value.progress < 1);
 assert.throws(() => engine.speak('Hi'), /busy/);
 assert.throws(() => engine.stream('Hi').next(), /busy/);
 interrupted.return();
-assert.throws(() => engine.stream('Hello. 🌧️').next(), /text/);
+assert.throws(() => engine.stream('🌧️').next(), /text/);
+const decorated = '🌧️Hello. 👨‍👩‍👧‍👦今天★见！✨';
+const clean = 'Hello. 今天见！';
+assert.deepEqual(engine.speak(decorated), engine.speak(clean));
+assert.deepEqual([...engine.stream(decorated)], [...engine.stream(clean)]);
 assert.throws(() => wavBlob([{ size: 0xffffffff }]), /wavSize/);
 
 // Exercise both old limits with the same passage. The final phrase must be
 // complete and have no extra silence after it.
 const sentence = '雨停了，我们出去走走吧。';
-const article = sentence.repeat(130);
+const article = (sentence + '🌧️').repeat(130);
 assert.throws(() => engine.speak(article), /length/);
 const parts = [];
 let last;

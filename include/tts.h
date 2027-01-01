@@ -21,7 +21,8 @@ typedef struct {
 // Return zero from the sink on success. At most TTS_BLOCK mono PCM16 samples per call.
 typedef int (*TtsSink)(void *user, const int16_t *samples, size_t count);
 
-// Returns NULL on success, or an error message. No output on invalid text.
+// Skip characters without a reading. Malformed UTF-8 or no speakable text
+// returns an error before any output. Success returns NULL.
 const char *tts_speak(const char *text, TtsOptions options, TtsSink sink, void *user);
 
 // Select female, male or child. The input must be a UTF-8 string.

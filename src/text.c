@@ -473,7 +473,7 @@ static int parse(const char *s, Text *a) {
             if (id >= 0 && *s >= '1' && *s <= '5') {
                 if (!push(a, (Unit){.id = id, .tone = *s++ - '0'})) return -1;
             } else {
-                if (id >= 0 && *s == '0' && !s[1]) return 0;
+                if (id >= 0 && *s == '0' && !s[1]) break;
                 if (!english_word(a, word, upper, s)) return -1;
                 // Keep the word boundary but omit a breath inside a hyphenated compound.
                 if (*s) {
@@ -545,6 +545,7 @@ static int parse(const char *s, Text *a) {
             continue;
         }
         unsigned c = next_char(&s);
+        if (!c) return 0; // Malformed UTF-8 did not advance the cursor.
         if ((c == '-' || c == 0x2212) && number(*s) && zh_negative(a, s)) {
             if (add_han(a, U'负') < 0) return -1;
             continue;
@@ -608,8 +609,8 @@ static int parse(const char *s, Text *a) {
             }
             continue;
         }
-        int result = add_han(a, c);
-        if (result != 1) return result;
+        // An unmapped code point emits no unit. Keep parsing the rest.
+        if (add_han(a, c) < 0) return -1;
     }
     return a->n > 0;
 }

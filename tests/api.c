@@ -22,13 +22,13 @@ int main(void) {
     assert(tts_speak(NULL, opt, capture, &c));
     assert(tts_speak("hello", opt, NULL, &c));
     assert(tts_speak("hello, 世界\xe4\xb8", opt, capture, &c));
-    assert(tts_speak("Hello! 不该先发声。💬", opt, capture, &c));
+    assert(tts_speak("？💬", opt, capture, &c));
     assert(!c.calls);
     c.stop = 1;
     assert(tts_speak("Hello. 你好！", opt, capture, &c));
     assert(c.calls == 1);
     c = (Capture){0};
-    assert(!tts_speak("一二三，hello world!", opt, capture, &c));
+    assert(!tts_speak("一二三，💬hello world!🌧️", opt, capture, &c));
     assert(c.samples > TTS_RATE && c.calls > 2);
     return 0;
 }

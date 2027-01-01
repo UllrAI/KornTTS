@@ -9,7 +9,8 @@
 - Accelerate the ESP32-C3 with integer projections and a fixed-point FFT. The mixed greeting now takes 39.244 seconds, down from 242.808.
 - Stream to ffplay, switch JSON voice profiles per request and select 16 kHz output for lower serial bandwidth.
 - Include a byte-for-byte host regression test for the streaming path.
-- Stream long passages in the browser without a fixed character limit. Pause, resume or seek while synthesis runs and download one complete WAV. The WebAssembly module now occupies 291,022 bytes.
+- Stream long passages in the browser without a fixed character limit. Pause, resume or seek while synthesis runs and download one complete WAV.
+- Skip unsupported characters without interrupting playback or WAV export. The WebAssembly module now occupies 291,027 bytes.
 
 ## 0.1.1
 

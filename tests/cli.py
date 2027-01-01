@@ -106,6 +106,7 @@ class SpeechTests(unittest.TestCase):
         for a, b in [
             ("HELLO", "hello"),
             ("I’m here", "I'm here"),
+            ("💬你好，hello🌧️world！✨", "你好，hello world！"),
             ("Ｃａｆé！", "Cafe!"),
             ("TTS", "T T S"),
             ("I have 23 books", "I have twenty three books"),
@@ -122,7 +123,7 @@ class SpeechTests(unittest.TestCase):
         for args in [
             ("",),
             ("？！",),
-            ("错💬",),
+            ("💬",),
             ("ni0",),
             ("字", "--pitch", "nan"),
             ("字", "--pitch", "1"),

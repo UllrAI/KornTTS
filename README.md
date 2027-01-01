@@ -4,7 +4,7 @@
 
 # KornTTS
 
-**Mandarin and English in the same sentence. Three voices in 291,022 bytes.** That includes the WebAssembly engine, pronunciation tables and all the voice parameters. The standalone Apple Silicon executable is 282,936 bytes. Pick one and run locally, even with the network disconnected.
+**Mandarin and English in the same sentence. Three voices in 291,027 bytes.** That includes the WebAssembly engine, pronunciation tables and all the voice parameters. The standalone Apple Silicon executable is 282,936 bytes. Pick one and run locally, even with the network disconnected.
 
 KornTTS by UllrAI reads mixed sentences in one call. Female, male and child presets share a quantized acoustic model. The renderer produces 24 kHz mono PCM16 with no system voices, recorded snippets or inference service.
 
@@ -27,7 +27,7 @@ afplay dusk.wav
 
 Choose a new filename each time. Existing files are protected. Use `--voice child` (default), `female` or `male`, `--speed` from 0.6 to 1.6, and `--pitch` from 160 to 300 Hz (reference 225). Use `--flat` for pitch diagnostics.
 
-Pass the whole passage in one call so the engine can keep the same voice across languages. Numbered pinyin such as `yin2hang2` can override a Mandarin reading. The front end handles common numerals, English words, initials and some quantities. Coverage is finite. Names, polyphonic characters, connected English and unusual symbols can cause mistakes or an input error.
+Pass the whole passage in one call so the engine can keep the same voice across languages. Numbered pinyin such as `yin2hang2` can override a Mandarin reading. The front end handles common numerals, English words, initials and some quantities. Characters without a reading are skipped. Names, polyphonic characters and connected English can still sound wrong.
 
 ## Browser and Node.js
 
@@ -89,7 +89,7 @@ The SDK installer verifies the WASI SDK 35 archive. Skip it if you already have 
 
 | Project | File | Bytes | Languages | Voices |
 | --- | --- | ---: | --- | --- |
-| **KornTTS** | [WASM](web/korntts.wasm) | **291,022** | Mandarin + English, mixed | 3 · Female, male, child |
+| **KornTTS** | [WASM](web/korntts.wasm) | **291,027** | Mandarin + English, mixed | 3 · Female, male, child |
 | [AnyTTS-zh Tiny](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 332,964 | Mandarin | 1 · Female |
 | [AnyTTS-zh S](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 1,261,874 | Mandarin | 1 · Female |
 | [mili-tts v0.3.1](https://github.com/kevinzhow/mili-tts/releases/tag/v0.3.1) | GGUF Q8_0 | 5,454,624 | Mandarin + English, mixed | 3 · 2 female, 1 male |
