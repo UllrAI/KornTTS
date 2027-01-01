@@ -4,13 +4,15 @@
 
 # KornTTS
 
-**中英混读，女声、男声、童声，全部装进 290,487 字节。** 一个 WebAssembly 文件就装下了合成引擎、发音词表和全部音色参数。Apple Silicon 上的独立程序是 282,936 字节。选用其中一个，断网也能合成。
+**中英混读，女声、男声、童声，全部装进 291,022 字节。** 一个 WebAssembly 文件就装下了合成引擎、发音词表和全部音色参数。Apple Silicon 上的独立程序是 282,936 字节。选用其中一个，断网也能合成。
 
 KornTTS 是 UllrAI 开发的离线文字转语音引擎。普通话和英文可以写在同一句里。女声、男声和童声共用一套量化声学模型，输出 24 kHz 单声道 PCM16 音频。无需调用系统语音、拼接真人录音或连接推理服务。
 
 > 原创代码采用 [Apache-2.0](LICENSE) 许可。[内置模型参数](MODEL-LICENSE) **仅供非商业研究**。命令行程序、浏览器版本和下载包都含有这些参数。详见[来源说明](NOTICE)。
 
 在[中文演示页](https://korntts.ullrai.com/zh/)点「随机例句」，可以听到日常短句、多音字、绕口令和中英混读。连续点「中文」「English」或「混读」会轮换同类例句。演示页、命令行、C 和 JavaScript 接口默认使用童声。切换音色可以对照同一段文字。
+
+粘贴整篇文章，点**播放**即可边生成边听。可以随时暂停、继续，也可以在已生成的部分拖动进度。生成完成后，点 **WAV** 下载全文录音，暂停或跳转都不会影响导出的内容。
 
 ## 在 Mac 上试听
 
@@ -41,7 +43,25 @@ const audio = new Audio(URL.createObjectURL(new Blob([file], { type: 'audio/wav'
 document.querySelector('button').onclick = () => audio.play();
 ```
 
-Node.js 20 及以上版本可用 `node:fs/promises` 的 `await readFile('./korntts.wasm')` 作为 `loadKorn` 的参数。每次返回独立的 `Int16Array`。JS 接口单次最多接受 4,096 字节的 UTF-8 文本，最长输出五分钟。演示页在 [Web Worker](web/worker.mjs) 中合成，输入上限为 500 个 UTF-16 码元。
+Node.js 20 及以上版本可用 `node:fs/promises` 的 `await readFile('./korntts.wasm')` 作为 `loadKorn` 的参数。一次性合成的 `speak()` 接口返回独立的 `Int16Array`，单次最多接受 4,096 字节的 UTF-8 文本，最长输出五分钟。
+
+### 长文本
+
+请配套使用同一版本的 [korntts.mjs](wasm/korntts.mjs) 和 [korntts.wasm](web/korntts.wasm)。演示页在 [Web Worker](web/worker.mjs) 中调用 `engine.stream(text, options)`。引擎一次解析全文，保留中英文上下文，然后按语句逐段返回独立的 PCM 数据和合成进度。进度按已处理的发音单元占比计算，每段已含所需的停顿。
+
+```js
+import { loadKorn, wavBlob } from './korntts.mjs';
+
+const engine = await loadKorn();
+const parts = [];
+for (const { pcm, progress } of engine.stream('The rain stopped. 我们出去走走吧。')) {
+  parts.push(new Blob([pcm]));
+  console.log(Math.floor(progress * 100) + '%');
+}
+const recording = wavBlob(parts, engine.sampleRate);
+```
+
+[播放器](web/player.mjs)只提前调度几段音频，保留原始 PCM 用于导出。演示页没有固定字数限制，也不再限于五分钟。全文解析需要占用 WebAssembly 内存，浏览器还需保存音频，每分钟约 2.88 MB。单个标准 WAV 的容量上限约为 4 GiB。
 
 ## 自己构建
 
@@ -69,7 +89,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory build/site
 
 | 项目 | 文件 | 字节 | 语言 | 音色 |
 | --- | --- | ---: | --- | --- |
-| **KornTTS** | [WASM](web/korntts.wasm) | **290,487** | 普通话、英语，支持混读 | 3 种，女声、男声、童声 |
+| **KornTTS** | [WASM](web/korntts.wasm) | **291,022** | 普通话、英语，支持混读 | 3 种，女声、男声、童声 |
 | [AnyTTS-zh Tiny](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 332,964 | 普通话 | 1 种，女声 |
 | [AnyTTS-zh S](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 1,261,874 | 普通话 | 1 种，女声 |
 | [mili-tts v0.3.1](https://github.com/kevinzhow/mili-tts/releases/tag/v0.3.1) | GGUF Q8_0 | 5,454,624 | 普通话、英语，支持混读 | 3 种，2 种女声、1 种男声 |

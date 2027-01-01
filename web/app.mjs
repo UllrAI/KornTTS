@@ -1,3 +1,5 @@
+import { Player } from './player.mjs';
+
 const $ = selector => document.querySelector(selector);
 // The public demo tracks actions only. Do not load analytics on forks or localhost.
 if (location.hostname === 'korntts.ullrai.com') {
@@ -21,25 +23,31 @@ const allExamples = Object.values(examples).flat();
 let remaining = [];
 const errors = {
   load: t('Could not load the engine. Reload the page to retry.', '引擎加载失败，请刷新重试。'),
-  length: t('The audio would exceed five minutes. Try a shorter passage.', '音频超过五分钟，请缩短文字。'),
-  text: t('Enter some Mandarin or English text.', '请输入普通话或英文文本。'),
+  memory: t('Not enough memory. Try a shorter passage.', '设备内存不足，请分篇生成。'),
+  wavSize: t('This recording is too large for one WAV. Split it into shorter passages.', '录音超出单个 WAV 的容量，请分篇导出。'),
+  stream: t('Live playback unavailable. Tap Play when the WAV is ready.', '暂时无法边生成边播放，生成完成后可点播放。'),
+  text: t('Check the text for unsupported characters or symbols.', '有内容无法朗读，请检查生僻字或特殊符号。'),
   blocked: t('Playback was blocked. Tap Play to try again.', '浏览器阻止了播放，请再点一次播放。'),
   sound: t('Playback unavailable. You can still save the WAV.', '无法播放，仍可下载 WAV 文件。')
 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const worker = new Worker('/worker.mjs', { type: 'module' });
-let ready = false, busy = false, revision = 0, timer, rendering = false;
-let duration = 0, waveform, rate;
+let ready = false, revision = 0, timer, rendering = false, active = false;
+const player = new Player(audio, changed, playbackError);
+const progress = $('#progress');
+const writer = new Intl.NumberFormat(zh ? 'zh-CN' : 'en-US');
+let waveform = new Uint16Array(4096), peaks = 0, maxPeak = 1;
+let heights = [], dirty = true;
 let frame, lastPaint = 0;
 
 function label() {
-  const playing = !audio.paused && !audio.ended;
-  const resumable = !audio.ended && audio.currentTime > 0 && audio.currentTime < duration;
+  const playing = !player.paused;
+  const resumable = player.time > 0 && player.time < player.duration;
   $('#symbol').setAttribute('d', playing ? 'M4 3h4v14H4zM12 3h4v14h-4z' : 'M4 2L18 10 4 18Z');
   $('#play span').textContent = !ready ? t('Loading', '加载中') :
-    rendering ? t('Rendering', '生成中') : playing ? t('Pause', '暂停') :
+    playing ? t('Pause', '暂停') :
     resumable ? t('Resume', '继续') : t('Play', '播放');
-  play.disabled = !ready || !duration;
+  play.disabled = !ready || (!player.length && !rendering);
 }
 
 function surface(canvas) {
@@ -59,16 +67,17 @@ function signal(at = -1) {
   const { c, w, h } = surface($('#signal'));
   const columns = w < 240 ? 31 : 67, rows = w < 240 ? 10 : 15;
   const dx = w / columns, dy = h / (2 * rows + 1);
-  const peaks = [[.12,.07,.16], [.31,.059,.53], [.49,.073,.99], [.63,.055,.35], [.74,.055,.72], [.89,.045,.27]];
+  const lobes = [[.12,.07,.16], [.31,.059,.53], [.49,.073,.99], [.63,.055,.35], [.74,.055,.72], [.89,.045,.27]];
   c.beginPath();
   for (let i = 0; i < columns; i++) {
     const x = i / (columns-1);
     let height = 0;
-    for (const [center, spread, level] of peaks)
+    for (const [center, spread, level] of lobes)
       height += level * Math.exp(-(((x-center)/spread)**2));
     height *= .92 + .11*Math.cos(i*2.3);
-    if (at >= 0 && waveform) {
-      const local = waveform[Math.floor((at + (x-.5)*.8)*rate / 128)] || 0;
+    if (at >= 0 && peaks) {
+      const index = Math.floor((at + (x-.5)*.8)*player.rate / 256);
+      const local = index >= 0 && index < peaks ? Math.sqrt(waveform[index] / maxPeak) : 0;
       height = .32*height + .68*local*Math.sin(Math.PI*x);
     }
     for (let j = -rows; j <= rows; j++) {
@@ -85,29 +94,54 @@ function stamp(sec) {
   return Math.floor(sec/60) + ':' + String(Math.floor(sec%60)).padStart(2, '0');
 }
 
+// Retain one peak per 256 samples. Recompute the display bars only when
+// audio arrives or the canvas changes size, not on every playback frame.
+function addPeaks(pcm) {
+  const length = Math.ceil((player.length + pcm.length) / 256);
+  if (length > waveform.length) {
+    const next = new Uint16Array(Math.max(length, waveform.length * 2));
+    next.set(waveform);
+    waveform = next;
+  }
+  for (let i = 0; i < pcm.length; i++) {
+    const k = (player.length + i) >>> 8;
+    const a = Math.abs(pcm[i]);
+    waveform[k] = Math.max(waveform[k], a);
+    maxPeak = Math.max(maxPeak, a);
+  }
+  peaks = length;
+  dirty = true;
+}
+
 function draw() {
   const { c, w, h } = surface($('#wave'));
-  const cursor = audio.ended ? duration : Math.min(duration, audio.currentTime);
+  const duration = player.duration;
+  const cursor = Math.min(duration, player.time);
   seek.value = duration ? cursor/duration : 0;
   seek.setAttribute('aria-valuetext', stamp(cursor));
   $('time').textContent = stamp(cursor) + ' / ' + stamp(duration);
   const bars = Math.floor(w / 4);
-  for (let i = 0; i < bars; i++) {
-    let peak = 0;
-    if (waveform) {
-      const step = waveform.length / bars;
-      for (let k = Math.floor(i*step); k < (i+1)*step && k < waveform.length; k++)
+  if (dirty || heights.length !== bars) {
+    heights = new Array(bars);
+    const step = peaks / bars;
+    for (let i = 0; i < bars; i++) {
+      let peak = 0;
+      for (let k = Math.floor(i*step); k < (i+1)*step && k < peaks; k++)
         peak = Math.max(peak, waveform[k]);
+      heights[i] = Math.sqrt(peak / maxPeak);
     }
-    const height = 2 + peak*(h-3);
+    dirty = false;
+  }
+  for (let i = 0; i < bars; i++) {
+    const height = 2 + heights[i]*(h-3);
     c.fillStyle = i < bars*seek.value ? '#000' : '#bcbcbc';
     c.fillRect(i*4, (h-height)/2, 2.5, height);
   }
-  if (audio.paused || !reduced.matches) signal(audio.paused ? -1 : cursor);
+  if (player.paused || !reduced.matches) signal(player.paused ? -1 : cursor);
 }
 
 function tick(now) {
-  if (audio.paused) return;
+  if (player.paused) return;
   if (now-lastPaint > 40) {
     draw();
     lastPaint = now;
@@ -115,21 +149,18 @@ function tick(now) {
   frame = requestAnimationFrame(tick);
 }
 
-audio.onplaying = () => {
-  if (audio.paused) return;
-  label();
-  cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(tick);
-};
-audio.onpause = audio.onended = () => {
-  if (!audio.paused) return;
+function changed() {
   cancelAnimationFrame(frame);
   label();
   draw();
-};
-audio.onerror = () => {
-  if (audio.error && duration) notice.textContent = errors.sound;
-};
+  if (!player.paused) frame = requestAnimationFrame(tick);
+}
+
+function playbackError(error) {
+  notice.textContent = error.name === 'NotAllowedError' ? errors.blocked :
+    rendering ? errors.stream : errors.sound;
+  changed();
+}
 
 // Board captures are fetched only on request. Keep the editor's playback position.
 let preview;
@@ -146,7 +177,7 @@ for (const link of document.querySelectorAll('.sample')) {
     event.preventDefault();
     if (preview?.link === link) return stopPreview();
     stopPreview();
-    audio.pause();
+    player.pause();
     const sample = new Audio(link.href);
     preview = { link, audio: sample };
     link.classList.add('playing');
@@ -160,97 +191,96 @@ for (const link of document.querySelectorAll('.sample')) {
   };
 }
 
-// Play the same WAV we offer for download as media, directly in the tap handler. On iOS
-// a Web Audio context can advance silently while the ringer is off.
 async function toggle() {
   if (play.disabled) return;
-  if (!audio.paused) return audio.pause();
+  if (!player.paused) return player.pause();
   stopPreview();
   notice.textContent = '';
   const id = revision;
   try {
-    if (audio.ended || audio.currentTime >= duration) audio.currentTime = 0;
-    await audio.play();
+    await player.play();
+    if (id === revision && !player.paused) window.umami?.track('audio_play');
   } catch (error) {
-    if (id !== revision || error.name === 'AbortError') return;
-    notice.textContent = error.name === 'NotAllowedError' ? errors.blocked : errors.sound;
-    return;
+    if (id === revision && error.name !== 'AbortError') playbackError(error);
   }
-  if (id === revision) window.umami?.track('audio_play');
 }
 
 function render() {
-  if (!ready || busy || !rendering) return;
+  if (!ready || active || !rendering) return;
   const options = { voice: $('input[name=voice]:checked').value, speed: +speed.value, pitch: +pitch.value };
-  busy = true;
+  active = true;
   worker.postMessage({ id: revision, text: text.value, options });
 }
 
+function clearOutput() {
+  if (active) worker.postMessage({ id: revision, cancel: true });
+  active = rendering = false;
+  progress.textContent = '';
+  download.removeAttribute('href');
+  download.setAttribute('aria-disabled', 'true');
+  seek.disabled = true;
+  player.clear();
+  waveform = new Uint16Array(4096);
+  peaks = 0;
+  maxPeak = 1;
+  dirty = true;
+}
+
 function update() {
-  revision++;
   clearTimeout(timer);
+  clearOutput();
+  revision++;
   notice.textContent = '';
   rendering = Boolean(text.value.trim());
-  waveform = undefined;
-  duration = 0;
-  seek.disabled = true;
-  if (download.href) {
-    audio.pause();
-    audio.removeAttribute('src');
-    audio.load();
-    URL.revokeObjectURL(download.href);
-    download.removeAttribute('href');
-  }
-  label();
-  draw();
-  download.setAttribute('aria-disabled', 'true');
+  if (rendering) progress.textContent = t('Generating…', '生成中…');
   $('#speedLabel').value = Number(speed.value).toFixed(2) + '×';
   $('#pitchLabel').value = pitch.value + ' Hz';
-  $('#counter').textContent = text.value.length + ' / ' + text.maxLength;
+  const count = writer.format(text.value.length);
+  $('#counter').textContent = t(count + (text.value.length === 1 ? ' char' : ' chars'), count + ' 字');
   for (const button of document.querySelectorAll('[data-example]'))
     button.setAttribute('aria-pressed', String(examples[button.dataset.example].includes(text.value)));
-  timer = setTimeout(render, 280);
+  changed();
+  if (rendering) timer = setTimeout(render, 280);
 }
 
-function fail() {
-  ready = false;
-  play.disabled = true;
-  $('#play span').textContent = t('Unavailable', '不可用');
-  notice.textContent = errors.load;
+function fail(error = 'load') {
+  if (error === 'load') ready = false;
+  clearOutput();
+  revision++;
+  notice.textContent = errors[error] || errors.text;
+  changed();
 }
 
-worker.onerror = fail;
+worker.onerror = () => fail();
 worker.onmessage = ({ data }) => {
   if (data.error === 'load') return fail();
   if (data.ready) {
     ready = true;
+    player.rate = data.rate;
     label();
     return render();
   }
-  busy = false;
-  if (revision !== data.id) return render();
-  rendering = false;
-  if (data.error) {
-    label();
-    notice.textContent = errors[data.error] || errors.text;
-    return;
+  if (revision !== data.id || !active) return;
+  if (data.error) return fail(data.error);
+  const final = data.progress === 1;
+  try {
+    addPeaks(data.pcm);
+    player.append(data.pcm, final);
+  } catch (error) {
+    return fail(error.message === 'wavSize' ? 'wavSize' : 'memory');
   }
-  const { pcm, file } = data;
-  rate = data.rate;
-  duration = pcm.length/rate;
-  download.href = URL.createObjectURL(new Blob([file], {type: 'audio/wav'}));
-  download.download = 'korntts-' + $('input[name=voice]:checked').value + '.wav';
-  download.setAttribute('aria-disabled', 'false');
-  waveform = new Float32Array(Math.ceil(pcm.length / 128));
-  let max = 1;
-  for (let i = 0; i < pcm.length; i++) {
-    const amplitude = Math.abs(pcm[i]);
-    waveform[i >> 7] = Math.max(waveform[i >> 7], amplitude);
-    max = Math.max(max, amplitude);
-  }
-  for (let i = 0; i < waveform.length; i++) waveform[i] = Math.sqrt(waveform[i]/max);
-  audio.src = download.href;
   seek.disabled = false;
+  if (final) {
+    active = rendering = false;
+    progress.textContent = '';
+    download.href = player.url;
+    download.download = 'korntts-' + $('input[name=voice]:checked').value + '.wav';
+    download.setAttribute('aria-disabled', 'false');
+  } else {
+    const percent = Math.floor(data.progress * 100);
+    if (percent) progress.textContent = t('Generating ', '生成中 ') + percent + '%';
+    worker.postMessage({ id: revision });
+  }
   label();
   draw();
 };
@@ -266,7 +296,7 @@ document.addEventListener('keydown', e => {
   }
 });
 seek.oninput = () => {
-  audio.currentTime = seek.value * duration;
+  player.seek(seek.value * player.duration);
   label();
   draw();
 };

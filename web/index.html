@@ -66,12 +66,12 @@
           $shuffle
         </button>
       </div>
-      <textarea id="text" rows="3" autocomplete="off" maxlength="500" spellcheck="false" aria-label="$enter" placeholder="$enter">$initial</textarea>
+      <textarea id="text" rows="3" autocomplete="off" spellcheck="false" aria-label="$enter" placeholder="$enter">$initial</textarea>
       <div class="below">
         <button id="clear" aria-label="$clear" title="$clear">
           <svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>$clear
         </button>
-        <span id="counter"></span>
+        <span id="progress"></span><span id="counter"></span>
       </div>
     </div>
     <div class="settings">
@@ -89,7 +89,7 @@
       <input id="pitch" type="range" min="160" max="300" step="5" value="225">
     </div>
     <div class="transport">
-      <audio id="speech" preload="auto"></audio>
+      <audio id="speech" preload="metadata"></audio>
       <button id="play" disabled aria-keyshortcuts="Control+Enter Meta+Enter">
         <svg viewBox="0 0 20 20"><path id="symbol" fill="currentColor" stroke="none" d="M4 2L18 10 4 18Z"/></svg>
         <span>$load</span>

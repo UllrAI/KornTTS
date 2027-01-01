@@ -49,10 +49,12 @@ h1 { font-size: clamp(48px,6.3vw,78px); letter-spacing: -.048em; line-height: .9
 .examples button { color: #333; font-size: 13px; font-weight: 500; padding: 6px 13px; border-radius: 16px; background: var(--soft); }
 .examples button:hover, #download[href]:hover { background: #e7e7e7; }
 .examples button[aria-pressed=true] { box-shadow: inset 0 0 0 1px #999; background: white; color: #000; }
-textarea { display: block; min-width: 0; width: 100%; flex: 1 0 112px; resize: none; padding: 0; border: 0; line-height: 1.55; font-size: 23px; letter-spacing: -.023em; margin: 20px 0 15px; }
+textarea { display: block; min-width: 0; width: 100%; flex: 1 0 112px; resize: none; overflow-wrap: anywhere; scrollbar-width: thin; padding: 0; border: 0; line-height: 1.55; font-size: 23px; letter-spacing: -.023em; margin: 20px 0 15px; }
 textarea:focus-visible { outline: none; }
 .editor:focus-within { box-shadow: inset 0 -2px 0 #000; }
-.below { justify-content: space-between; }
+.below { gap: 14px; }
+#progress { margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
+#counter, #progress, time { white-space: nowrap; }
 #counter, time, output { font: 13px var(--mono); letter-spacing: -.03em; }
 #clear { gap: 5px; font-size: 13px; }
 #clear:hover { color: #000; }
@@ -140,6 +142,7 @@ footer span { margin-right: auto; }
   .intro p { margin-top: 13px; font-size: 14px; line-height: 1.5; }
   .studio { display: block; border-radius: 17px; }
   .editor, .settings, .transport { padding: 18px; }
+  .below { gap: 8px; }
   .editor { border-right: 0; border-bottom: 1px solid var(--line); }
   .examples { gap: 6px; font-size: 13px; }
   .examples button { font-size: 12px; padding: 7px 10px; }
@@ -178,6 +181,9 @@ footer span { margin-right: auto; }
 @media (max-width: 400px) {
   body { --gutter: 16px; }
   #download span { display: none; }
+  #download { min-width: 44px; }
+  #play { min-width: 90px; }
+  #progress, #counter, time { font-size: 11px; }
   .editor, .settings, .transport { padding: 16px; }
   #signal { width: 30%; }
   .examples { gap: 4px; }

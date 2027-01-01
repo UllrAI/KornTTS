@@ -63,6 +63,7 @@ for language, path in [("en", ""), ("zh-Hans", "zh/")]:
     assert 'id="shuffle"' in html and 'mailto:korntts@ullrai.com' in html
     assert re.findall('name="voice" type="radio" value="(\\w+)" checked', html) == ["child"]
     assert "viewport-fit=cover" in html and '<textarea id="text" rows="3"' in html
+    assert 'maxlength=' not in html and 'id="progress"' in html
     assert '<audio id="speech"' in html
     for asset in ("style.css", "app.mjs"):
         version = hashlib.sha256((site / asset).read_bytes()).hexdigest()[:12]
@@ -75,6 +76,6 @@ for language, path in [("en", ""), ("zh-Hans", "zh/")]:
     assert data["@graph"][-1]["url"] == base + path
     for target in re.findall(r'(?:href|src)="(/[^"]*)"', html):
         assert (site / target.split("?")[0].lstrip("/")).exists(), target
-    for module in ("worker.mjs", "korntts.mjs", "korntts.wasm"):
+    for module in ("worker.mjs", "player.mjs", "korntts.mjs", "korntts.wasm"):
         assert (site / module).is_file()
 print(f"Both locales and metadata verified for {size:,} bytes.")

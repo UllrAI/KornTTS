@@ -4,7 +4,7 @@
 
 # KornTTS
 
-**Mandarin and English in the same sentence. Three voices in 290,487 bytes.** That includes the WebAssembly engine, pronunciation tables and all the voice parameters. The standalone Apple Silicon executable is 282,936 bytes. Pick one and run locally, even with the network disconnected.
+**Mandarin and English in the same sentence. Three voices in 291,022 bytes.** That includes the WebAssembly engine, pronunciation tables and all the voice parameters. The standalone Apple Silicon executable is 282,936 bytes. Pick one and run locally, even with the network disconnected.
 
 KornTTS by UllrAI reads mixed sentences in one call. Female, male and child presets share a quantized acoustic model. The renderer produces 24 kHz mono PCM16 with no system voices, recorded snippets or inference service.
 
@@ -13,6 +13,8 @@ KornTTS by UllrAI reads mixed sentences in one call. Female, male and child pres
 ## Hear it
 
 Try [the demo](https://korntts.ullrai.com/). Choose **Shuffle** for a new example or click a language repeatedly to cycle through it. Listen to everyday sentences, Mandarin characters with multiple readings, tongue twisters and code switches. The default is the child voice in the demo, CLI, C and JavaScript APIs.
+
+Paste a whole article and press **Play**. You can listen, pause and seek through the audio already generated. Once synthesis finishes, **WAV** downloads the entire recording, even if you paused or skipped ahead.
 
 Get the [macOS arm64 archive](https://github.com/UllrAI/KornTTS/releases/latest) and run these commands inside the extracted folder. The executable targets macOS 12+ and is not notarized. Alternatively, build it from source below.
 
@@ -29,7 +31,7 @@ Pass the whole passage in one call so the engine can keep the same voice across 
 
 ## Browser and Node.js
 
-Extract the [WebAssembly archive](https://github.com/UllrAI/KornTTS/releases/latest). Serve `korntts.mjs` and `korntts.wasm` side by side over HTTP. In a browser module:
+Extract the [WebAssembly archive](https://github.com/UllrAI/KornTTS/releases/latest). Serve `korntts.mjs` and `korntts.wasm` side by side over HTTP. This example uses a button on the page.
 
 ```js
 import { loadKorn, wav } from './korntts.mjs';
@@ -41,7 +43,25 @@ const audio = new Audio(URL.createObjectURL(new Blob([file], { type: 'audio/wav'
 document.querySelector('button').onclick = () => audio.play();
 ```
 
-In Node.js 20+, pass `await readFile('./korntts.wasm')` from `node:fs/promises` to `loadKorn`. The returned PCM is an independent `Int16Array`. The JS API accepts up to 4,096 UTF-8 bytes of text and five minutes of output per call. Use a [Worker](web/worker.mjs) to keep the UI responsive. The demo limits input to 500 UTF-16 code units.
+In Node.js 20+, pass `await readFile('./korntts.wasm')` from `node:fs/promises` to `loadKorn`. The single-buffer `speak()` API returns an independent `Int16Array` and accepts up to 4,096 UTF-8 bytes and five minutes of audio per call.
+
+### Long passages
+
+Use [korntts.mjs](wasm/korntts.mjs) and [korntts.wasm](web/korntts.wasm) from the same revision of this repository. The demo uses `engine.stream(text, options)` in a [Worker](web/worker.mjs). It parses the whole text once, then yields one phrase at a time, including the appropriate pause. Each result contains independent PCM samples and a fraction of the pronunciation units completed.
+
+```js
+import { loadKorn, wavBlob } from './korntts.mjs';
+
+const engine = await loadKorn();
+const parts = [];
+for (const { pcm, progress } of engine.stream('The rain stopped. 我们出去走走吧。')) {
+  parts.push(new Blob([pcm]));
+  console.log(Math.floor(progress * 100) + '%');
+}
+const recording = wavBlob(parts, engine.sampleRate);
+```
+
+The [player](web/player.mjs) schedules a few phrases ahead and keeps the original PCM for export. The demo has no fixed character count or five-minute cutoff. Very long texts must fit in WebAssembly memory, and the browser needs storage for the audio (2.88 MB per minute). A single standard WAV is limited to about 4 GiB.
 
 ## Build
 
@@ -69,7 +89,7 @@ The SDK installer verifies the WASI SDK 35 archive. Skip it if you already have 
 
 | Project | File | Bytes | Languages | Voices |
 | --- | --- | ---: | --- | --- |
-| **KornTTS** | [WASM](web/korntts.wasm) | **290,487** | Mandarin + English, mixed | 3 · Female, male, child |
+| **KornTTS** | [WASM](web/korntts.wasm) | **291,022** | Mandarin + English, mixed | 3 · Female, male, child |
 | [AnyTTS-zh Tiny](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 332,964 | Mandarin | 1 · Female |
 | [AnyTTS-zh S](https://github.com/rgrluo/anytts-zh/tree/16fd95be89c43e46c39c7f7bde03df9f520314bf/docs/wasm) | WASM | 1,261,874 | Mandarin | 1 · Female |
 | [mili-tts v0.3.1](https://github.com/kevinzhow/mili-tts/releases/tag/v0.3.1) | GGUF Q8_0 | 5,454,624 | Mandarin + English, mixed | 3 · 2 female, 1 male |
