@@ -47,12 +47,18 @@ build/esp32/flash_weights.h: tools/flash.c $(HEADERS) | build
 	$(CC) $(CPPFLAGS) -std=c11 -O2 tools/flash.c -lm -o build/esp32/pack
 	build/esp32/pack > $@.tmp && mv $@.tmp $@
 
-esp32: build/esp32/flash_weights.h
+build/esp32/fast_weights.h: build/esp32/flash_weights.h
+	build/esp32/pack fast > $@.tmp && mv $@.tmp $@
+
+esp32: build/esp32/fast_weights.h
 	$(PIO) run -d examples/esp32 -e $(ESP_BOARD)
 
-test-stream: build/esp32/flash_weights.h all
+test-stream: build/esp32/fast_weights.h all
 	$(CC) $(CPPFLAGS) $(WARN) $(CFLAGS) -DKORN_STREAM -Ibuild/esp32 cli/main.c $(ENGINE) $(LDFLAGS) -lm -o build/esp32/stream
+	$(CC) $(CPPFLAGS) $(WARN) $(CFLAGS) -DKORN_STREAM -DKORN_FAST -Ibuild/esp32 cli/main.c $(ENGINE) $(LDFLAGS) -lm -o build/esp32/fast
 	python3 tests/stream.py
+	$(CC) $(CPPFLAGS) $(WARN) $(CFLAGS) -DKORN_STREAM -DKORN_FAST -Ibuild/esp32 -Iexamples/esp32 tests/embedded.c $(ENGINE) $(LDFLAGS) -lm -o build/esp32/embedded
+	./build/esp32/embedded
 	$(CC) $(CPPFLAGS) $(WARN) $(CFLAGS) -DKORN_STREAM -Ibuild/esp32 tests/api.c $(ENGINE) -lm -o build/esp32/api
 	./build/esp32/api
 

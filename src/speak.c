@@ -35,17 +35,7 @@ static int phrase_end(const Unit *u, int i, int count, int mixed) {
     return j;
 }
 
-const char *tts_voice(const char *text, const char *voice, TtsOptions opt, TtsSink sink,
-                      void *user) {
-    static const char *const names[] = {"female", "male", "child"};
-    if (!text || !voice || !sink || !(opt.speed >= .6f && opt.speed <= 1.6f) ||
-        !(opt.pitch_hz >= 160 && opt.pitch_hz <= 300))
-        return "Invalid argument";
-    int preset = 0;
-    while (preset < 3 && strcmp(voice, names[preset]))
-        preset++;
-    if (preset == 3)
-        return "Unknown voice. Expected " TTS_VOICE_LIST;
+static const char *speak(const char *text, Preset preset, TtsOptions opt, TtsSink sink, void *user) {
     int count = 0;
     Unit *u = NULL;
     const char *error = parse_text(text, &u, &count);
@@ -87,6 +77,47 @@ const char *tts_voice(const char *text, const char *voice, TtsOptions opt, TtsSi
 #endif
     return error;
 }
+
+const char *tts_voice(const char *text, const char *voice, TtsOptions opt, TtsSink sink,
+                      void *user) {
+    static const char *const names[] = {"female", "male", "child"};
+    if (!text || !voice || !sink || !(opt.speed >= .6f && opt.speed <= 1.6f) ||
+        !(opt.pitch_hz >= 160 && opt.pitch_hz <= 300))
+        return "Invalid argument";
+    int preset = 0;
+    while (preset < 3 && strcmp(voice, names[preset]))
+        preset++;
+    if (preset == 3)
+        return "Unknown voice. Expected " TTS_VOICE_LIST;
+#ifdef KORN_STREAM
+    static const TtsProfile voices[] = {
+        {0, 1, 1, 0, 55, 0},
+        {-1, .84f, .855f, -.35f, 55, .30f},
+        {.33f, 1.04f, 1.14f, .13f, 70, -.03f}
+    };
+    return speak(text, &voices[preset], opt, sink, user);
+#else
+    return speak(text, preset, opt, sink, user);
+#endif
+}
+
+#ifdef KORN_STREAM
+const char *tts_profile(const char *text, const TtsProfile *preset, TtsOptions opt,
+                        TtsSink sink, void *user) {
+    if (!text || !preset || !sink || !(opt.speed >= .6f && opt.speed <= 1.6f) ||
+        !(opt.pitch_hz >= 160 && opt.pitch_hz <= 300))
+        return "Invalid argument";
+    if (!(preset->pitch_octaves >= -1 && preset->pitch_octaves <= 1 &&
+          preset->pitch_range >= .5f && preset->pitch_range <= 1.5f &&
+          preset->formant_scale >= .75f && preset->formant_scale <= 1.35f &&
+          preset->tilt >= -.6f && preset->tilt <= .6f &&
+          preset->tilt_knee >= 20 && preset->tilt_knee <= 120 &&
+          preset->gain >= -.5f && preset->gain <= .5f))
+        return "Invalid voice profile";
+    return speak(text, preset, opt, sink, user);
+}
+#endif
+
 const char *tts_speak(const char *text, TtsOptions opt, TtsSink sink, void *user) {
     return tts_voice(text, TTS_DEFAULT_VOICE, opt, sink, user);
 }

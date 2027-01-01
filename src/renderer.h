@@ -2,6 +2,9 @@
 #define TTS_RENDERER_H
 
 #include "tts.h"
+#if defined(KORN_FAST) && defined(__XTENSA__)
+#define KORN_DSP
+#endif
 
 // Each frame holds pitch, voicing, log amplitudes and residual phase in radians.
 typedef struct {

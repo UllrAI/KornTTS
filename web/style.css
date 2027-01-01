@@ -105,8 +105,10 @@ section:not(.board) tr:first-child td { font-weight: 650; }
 .captures p { margin: 0; font-size: 14px; }
 .board table { margin-top: 20px; }
 .board td { padding-block: 6px; }
-.board td:nth-child(3) { font: 14px var(--mono); }
-.board th:nth-child(3), .board td:nth-child(3) { text-align: right; }
+.board th[scope=row] { padding-block: 9px; color: inherit; font-weight: 550; }
+.board th[scope=row] span { display: block; font: 12px/1.6 var(--mono); color: var(--quiet); }
+.board thead th:not(:first-child), .board td { text-align: right; }
+.board td { font: 14px var(--mono); }
 .sample { display: inline-flex; align-items: center; gap: 10px; min-height: 42px; text-decoration: none; font-weight: 550; }
 .sample svg { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #000; color: #fff; padding: 7px; stroke: none; fill: currentColor; }
 .sample:hover svg { background: #444; }
@@ -230,7 +232,7 @@ footer a:hover { text-decoration: underline; }
   .board table { table-layout: auto; }
   .board th { width: auto; }
   .board td, .board th { white-space: nowrap; }
-  .board td:nth-child(3) { font-size: 12px; }
+  .board td { font-size: 12px; }
   .sample { gap: 6px; }
   .sample svg { width: 24px; height: 24px; padding: 5px; }
   td:not(:last-child) { padding-right: 5px; }

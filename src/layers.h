@@ -5,7 +5,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef KORN_FAST
+static inline float clip(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
+#else
 static float clip(float x, float lo, float hi) { return fminf(fmaxf(lo, x), hi); }
+#endif
 #ifndef KORN_STREAM
 static int word(const unsigned char *p) { return p[0] + 256 * p[1]; }
 
@@ -45,6 +49,8 @@ static float *unpack(const unsigned char *p, int size) {
 }
 
 #define PROJECTION_SIZE(in, out) (((in) + 1) * (out))
+#elif defined(KORN_FAST)
+#include "fast.h"
 #else
 #define PROJECTION_SIZE(in, out) (1 + 16 * (out))
 
@@ -78,7 +84,11 @@ static void flash_linear(const float *w, int in, int out, const float *x, float 
 static void linear(const float *w, int in, int out, const float *x, float *y) {
 #ifdef KORN_STREAM
     if (out > 4) {
+#ifdef KORN_FAST
+        vector_linear(w, in, out, x, y, 0);
+#else
         flash_linear(w, in, out, x, y);
+#endif
         return;
     }
 #endif
@@ -110,7 +120,11 @@ static void residual(const float *up, const float *mix, int width, int hidden,
     float h[MAX_EXPANSION];
     linear(up, width, hidden, r, h);
     for (int j = 0; j < hidden; j++)
+#ifdef KORN_FAST
+        h[j] = swish(h[j]);
+#else
         h[j] /= 1 + expf(-1.6f * h[j]);
+#endif
     linear(down, hidden, width, h, r);
     for (int j = 0; j < width; j++)
         out[j] = center[j] + mix[j] * r[j];

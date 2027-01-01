@@ -5,7 +5,14 @@
 
 enum { EN_P = 30, EN_T = 34, EN_K = 25 };
 
-#ifdef KORN_STREAM
+#ifdef KORN_FAST
+#if defined(__XTENSA__) && !defined(KORN_LOW_RAM)
+#define KORN_FAST_DATA __attribute__((aligned(16), section(".dram1.korn")))
+#else
+#define KORN_FAST_DATA _Alignas(16)
+#endif
+#include "fast_weights.h"
+#elif defined(KORN_STREAM)
 #include "flash_weights.h"
 #else
 #include "weights.h"
@@ -261,10 +268,14 @@ static void condition(const float *w, const float *a, Spectrum *frames, int n, f
 #endif
 
 static void band(const float *w, const float *code, int rank, float *y, int n) {
+#ifdef KORN_FAST
+    vector_linear(w, rank, n, code, y, 1);
+#else
     memcpy(y, w + rank * n, (size_t)n * sizeof(float));
     for (int i = 0; i < rank; ++i)
         for (int j = 0; j < n; ++j)
             y[j] += code[i] * w[i * n + j];
+#endif
 }
 
 static float sample(const float *x, int n, float index) {
@@ -274,30 +285,46 @@ static float sample(const float *x, int n, float index) {
 }
 
 // Adjust resonance and glottal range separately. Move frication less than harmonic peaks.
-static float preset_hz(float hz, int preset) {
+static float preset_hz(float hz, Preset preset) {
     if (!preset) return hz;
+#ifdef KORN_STREAM
+    if (preset->pitch_octaves == 0 && preset->pitch_range == 1) return hz;
+    float target = preset->pitch_octaves + log2f(hz / 245) * preset->pitch_range;
+#else
     float pitch = log2f(hz / 245);
     float target = preset == 1 ? -1 + pitch * .84f : .33f + pitch * 1.04f;
+#endif
     return clip(245 * exp2f(target), 64, 555);
 }
 
-static float decode_hz(float hz, TtsOptions opt, int preset, int english, int mixed) {
+static float decode_hz(float hz, TtsOptions opt, Preset preset, int english, int mixed) {
     hz = opt.flat ? opt.pitch_hz : clip(200 * exp2f(hz) * opt.pitch_hz / 225, 68, 560);
     if (english && !opt.flat) hz *= mixed ? 1.12f : .86f;
     return preset_hz(hz, preset);
 }
 
-static void timbre(Spectrum *f, int preset) {
+static void timbre(Spectrum *f, Preset preset) {
     if (!preset) return;
     Spectrum original = *f;
+#ifdef KORN_STREAM
+    float scale = preset->formant_scale;
+    float slope = preset->tilt, knee = preset->tilt_knee, gain = preset->gain;
+    if (scale == 1 && !slope && !gain) return;
+#else
     int male = preset == 1;
     float scale = male ? .855f : 1.14f;
+#endif
     for (int j = 0; j < 256; ++j) {
         float k = j / scale;
         // Taper the warp toward Nyquist to avoid repeating the last bin.
-        if (male && j > 125) k = j + (125 / scale - 125) * (255 - j) / 130.f;
+        if (scale < 1 && j > 125) k = j + (125 / scale - 125) * (255 - j) / 130.f;
+#ifdef KORN_STREAM
+        float tilt = slope * fminf(j / knee, 1);
+        f->harmonic[j] = sample(original.harmonic, 256, k) + tilt + gain;
+#else
         float tilt = male ? -.35f * fminf(j / 55.f, 1) : .13f * fminf(j / 70.f, 1);
         f->harmonic[j] = sample(original.harmonic, 256, k) + tilt + (male ? .30f : -.03f);
+#endif
         if (j % 2 == 0)
             f->noise[j / 2] = sample(original.noise, 128, (.32f * j + .68f * k) / 2) + tilt * .6f;
         if (j % 4 == 0) f->phase[j / 4] = sample(original.phase, 64, k / 4);
@@ -306,7 +333,7 @@ static void timbre(Spectrum *f, int preset) {
 
 #include "bridge.h"
 
-static void decode_spectrum(const float *w, const float *z, Spectrum *f, int preset,
+static void decode_spectrum(const float *w, const float *z, Spectrum *f, Preset preset,
                             int english, int mixed) {
     band(w + W_BAND0, z, 56, f->harmonic, 256);
     band(w + W_BAND1, z + 56, 32, f->noise, 128);
@@ -347,7 +374,7 @@ static void decode_spectrum(const float *w, const float *z, Spectrum *f, int pre
 
 #ifndef KORN_STREAM
 static void decode(const float *w, float *x, Spectrum *frames, int n, TtsOptions opt,
-                   int preset, int english, int mixed, const Phone *phones) {
+                   Preset preset, int english, int mixed, const Phone *phones) {
     int stop = 2 * phones->length;
     for (int i = 0; i < n; ++i) {
         Spectrum *f = frames + i;
@@ -411,7 +438,7 @@ static void pauses(const Phone *p, int tokens, Spectrum *frames, int n) {
             attenuate(p + i, m, frames + at, at < head || at >= n - tail);
 }
 
-int synthesize_phrase(const float *w, int preset, int mixed, TtsOptions opt, const Unit *u, int n,
+int synthesize_phrase(const float *w, Preset preset, int mixed, TtsOptions opt, const Unit *u, int n,
                   TtsSink sink, void *user) {
     Sentence *s = calloc(1, sizeof *s);
     if (!s) return -2;

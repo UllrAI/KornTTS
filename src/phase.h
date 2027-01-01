@@ -3,7 +3,28 @@
 
 #include <math.h>
 
-#ifdef __wasm__
+#ifdef KORN_FAST
+#define phase_sin sin
+#define phase_cos cos
+#define phase_tan tan
+// The oscillator and the minimum phase filter have bounded arguments.
+// Reduce by a split 2*pi before evaluating on [-pi/2, pi/2].
+static inline float phase_sinf(float a) {
+    float x = fabsf(a);
+    int n = (int)(x * .15915494309f + .5f);
+    x = (x - n * 6.28125f) - n * .00193530718f;
+    if (x > 1.57079633f) x = 3.14159265f - x;
+    if (x < -1.57079633f) x = -3.14159265f - x;
+    float y = x * x;
+    float p = -2.50521084e-8f;
+    p = p * y + 2.75573192e-6f;
+    p = p * y - 1.98412698e-4f;
+    p = p * y + 8.33333333e-3f;
+    p = p * y - 1.66666667e-1f;
+    return (a < 0 ? -x : x) * (1 + y * p);
+}
+static inline float phase_cosf(float x) { return phase_sinf(x + 1.57079633f); }
+#elif defined(__wasm__)
 // All synthesis phases are small (< 1024 radians). Fold to [-pi/2, pi/2]
 // before evaluating the sine series. This avoids shipping the general
 // large-argument reduction tables and kernels in the browser.

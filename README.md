@@ -83,11 +83,13 @@ The three WASM files include the listed presets. The mili-tts total covers a 5,0
 
 ### ESP32
 
-**Today** · The ESP32-C3 synthesizes Mandarin, English and mixed speech offline without PSRAM. We tested all three voices. It is still far from real time. The child voice took 242.808 seconds to produce 1.088 seconds of mixed speech. The ESP32-S3 build has only been cross-compiled.
+KornTTS runs offline on both boards. On a dual-core **ESP32-S3 N16R8**, all 14 test clips took less time to synthesize than to play. For “你好，Hi!” (1.088 s of audio), the first PCM arrived in 0.184 s and synthesis took 0.816 s. On an **ESP32-C3** without PSRAM, the same request went from 242.808 s to 39.244 s. The C3 is still slower than real time.
 
-**Next** · We plan to optimize matrix operations and waveform generation for ESP32, reduce both the time to first audio and total synthesis time, and benchmark both cores on an S3 board. We will keep 24 kHz output, all three voices and mixed-language processing, and compare audio quality against the desktop build.
+The example streams audio over serial. Select a built-in voice or pass a small JSON profile with each request. The 24 kHz test used the default output. A 16 kHz option reduces bandwidth.
 
-[Listen to the C3 captures](https://korntts.ullrai.com/#roadmap) · [Measurements and reproduction steps](examples/esp32/)
+**Next** · Cut time to first audio and internal RAM use on ESP32. Test long passages and playback alongside other tasks.
+
+[Compare board recordings](https://korntts.ullrai.com/#roadmap) · [Build and measure](examples/esp32/) · [Raw results](examples/esp32/measurements.csv)
 
 ## Why Korn?
 

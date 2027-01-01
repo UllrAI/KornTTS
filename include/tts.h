@@ -28,6 +28,17 @@ const char *tts_speak(const char *text, TtsOptions options, TtsSink sink, void *
 const char *tts_voice(const char *text, const char *voice, TtsOptions options, TtsSink sink,
                       void *user);
 
+#ifdef KORN_STREAM
+// A request-scoped timbre and pitch transform, shared by both languages.
+typedef struct {
+    float pitch_octaves, pitch_range, formant_scale;
+    float tilt, tilt_knee, gain;
+} TtsProfile;
+
+const char *tts_profile(const char *text, const TtsProfile *profile, TtsOptions options,
+                        TtsSink sink, void *user);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

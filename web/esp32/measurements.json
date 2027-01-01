@@ -1,5 +1,44 @@
 [
-  ["child", "你好，Hi!", 242.808, "a35698ed"],
-  ["female", "早安。", 101.376, "25e31fd6"],
-  ["male", "Hello!", 98.184, "f3d7b182"]
+  {
+    "voice": "child",
+    "text": "你好，Hi!",
+    "s3": {
+      "first_ms": 184,
+      "micros": 816434,
+      "crc32": "a4b60d3d"
+    },
+    "c3": {
+      "first_ms": 7703,
+      "micros": 39244021,
+      "crc32": "f3603994"
+    }
+  },
+  {
+    "voice": "female",
+    "text": "早安。",
+    "s3": {
+      "first_ms": 283,
+      "micros": 464492,
+      "crc32": "ecd2333b"
+    },
+    "c3": {
+      "first_ms": 4627,
+      "micros": 19886051,
+      "crc32": "63548fb3"
+    }
+  },
+  {
+    "voice": "male",
+    "text": "Hello!",
+    "s3": {
+      "first_ms": 165,
+      "micros": 478523,
+      "crc32": "0ebd56e9"
+    },
+    "c3": {
+      "first_ms": 4645,
+      "micros": 19677052,
+      "crc32": "1d39ca56"
+    }
+  }
 ]

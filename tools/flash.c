@@ -7,7 +7,7 @@ enum { MAX_EXPANSION = 192 };
 
 static float data[PARAM_COUNT];
 static unsigned char codes[PARAM_COUNT];
-static int used, bytes;
+static int used, bytes, simd;
 static float *model;
 
 static void table(const char *name, int start, int end) {
@@ -16,8 +16,45 @@ static void table(const char *name, int start, int end) {
     used += end - start;
 }
 
+// Recover a common exact unit per row from the model's binary scales.
+static float row_unit(const float *row, int n) {
+    int unit = 0;
+    for (int i = 0; i < n; ++i) {
+        int x = abs((int)(row[i] * 262144));
+        while (x) {
+            int rem = unit % x;
+            unit = x;
+            x = rem;
+        }
+    }
+    return unit ? unit / 262144.f : 1;
+}
+
+static void vector_rows(const float *w, int in, int out, int transpose) {
+    int stride = (in + 15) & ~15;
+    int rows = transpose ? in : out, cols = transpose ? out : in;
+    data[used++] = (float)bytes;
+    for (int i = 0; i < rows; ++i) {
+        float unit = row_unit(w + i * cols, cols);
+        data[used++] = unit;
+        for (int j = 0; j < cols; ++j) {
+            float v = w[i * cols + j];
+            int q = (int)(v / unit);
+            if (q < -127 || q > 127 || q * unit != v) exit(1);
+            codes[bytes + (transpose ? j * stride + i : i * stride + j)] = (unsigned char)q;
+        }
+    }
+    bytes += out * stride;
+    memcpy(data + used, w + in * out, out * sizeof(float));
+    used += out;
+}
+
 static void projection(int start, int in, int out, int stride) {
     const float *w = model + start;
+    if (simd) {
+        vector_rows(w, in, out, 0);
+        return;
+    }
     data[used++] = (float)bytes;
     for (int i = 0; i < out; ++i) {
         float *row = data + used;
@@ -57,7 +94,8 @@ static void array(const char *name, const unsigned char *p, int n) {
     puts("\n};");
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    simd = argc == 2 && !strcmp(argv[1], "fast");
     model = unpack(packed, PARAM_COUNT);
     if (!model) return 1;
     puts("// Generated from model/weights.h. See MODEL-LICENSE.\nenum {");
@@ -78,11 +116,28 @@ int main(void) {
     blocks("W_P_MATRICES", W_P_MATRICES, W_D_LAYERS, 96, 1);
     table("W_D_LAYERS", W_D_LAYERS, W_D_MATRICES);
     blocks("W_D_MATRICES", W_D_MATRICES, W_BAND0, 112, 2);
-    table("W_BAND0", W_BAND0, W_BAND1);
-    table("W_BAND1", W_BAND1, W_BAND2);
-    table("W_BAND2", W_BAND2, PARAM_COUNT);
+    if (simd) {
+        printf("    W_BAND0 = %d,\n", used);
+        vector_rows(model + W_BAND0, 56, 256, 1);
+        printf("    W_BAND1 = %d,\n", used);
+        vector_rows(model + W_BAND1, 32, 128, 1);
+        printf("    W_BAND2 = %d,\n", used);
+        vector_rows(model + W_BAND2, 24, 64, 1);
+    } else {
+        table("W_BAND0", W_BAND0, W_BAND1);
+        table("W_BAND1", W_BAND1, W_BAND2);
+        table("W_BAND2", W_BAND2, PARAM_COUNT);
+    }
     puts("};");
     array("sounds", sounds, sizeof sounds);
+    if (simd) {
+        puts("static const float swish_table[] = {");
+        for (int i = 0; i <= 386; ++i) {
+            double x = (i - 1) / 32.;
+            printf("%af,%s", (float)(x / (1 + exp(1.6 * x))), i % 8 ? "" : "\n");
+        }
+        puts("\n};\nKORN_FAST_DATA");
+    }
     array("codes", codes, bytes);
     puts("static const float flash_model[] = {");
     for (int i = 0; i < used; ++i) printf("%af,%s", data[i], (i+1) % 8 ? "" : "\n");
